@@ -37,6 +37,12 @@ public class EnvironmentAgent extends Agent {
     private final List<String> agentNames = new ArrayList<>();
     private final Map<String, AID> registeredAIDs = new HashMap<>();
     private final Map<String, Position> previousAgentPositions = new HashMap<>();
+    private final Set<Position> cumulativeExplored = new HashSet<>();
+    private Strategy latestStrategy = Strategy.EXPLORE;
+    private String latestStrategyReason = "Initial reconnaissance in progress";
+    private final List<SimulationSnapshot.AuctionRecord> completedAuctions = new ArrayList<>();
+    private final Map<Integer, String> victimAssignments = new HashMap<>();
+    private final Map<String, Integer> rescuerTargetVictim = new HashMap<>();
 
     @Override
     protected void setup() {
@@ -48,6 +54,28 @@ public class EnvironmentAgent extends Agent {
         }
 
         this.world = new World(config);
+        this.cumulativeExplored.addAll(config.getHospitalPositions());
+
+        SimulationEventManager.getInstance().addListener(event -> {
+            if (event.getType() == SimulationEvent.EventType.STRATEGY_CHANGED) {
+                if (event.getPayload() instanceof Strategy) {
+                    latestStrategy = (Strategy) event.getPayload();
+                    latestStrategyReason = event.getDescription();
+                }
+            } else if (event.getType() == SimulationEvent.EventType.MESSAGE_EXCHANGED) {
+                if (event.getPayload() instanceof TaskAward) {
+                    TaskAward award = (TaskAward) event.getPayload();
+                    victimAssignments.put(award.getVictimId(), event.getDestination());
+                    rescuerTargetVictim.put(event.getDestination(), award.getVictimId());
+                    Map<String, Double> bids = new LinkedHashMap<>();
+                    bids.put(event.getDestination(), 0.0);
+                    completedAuctions.add(new SimulationSnapshot.AuctionRecord(
+                            award.getTaskId(), award.getVictimId(), award.getVictimPosition(),
+                            100.0, event.getDestination(), 0.0, bids, event.getTurn()
+                    ));
+                }
+            }
+        });
 
         // Register initial agent positions in world distributed across hospitals
         List<Position> hospitals = config.getHospitalPositions();
@@ -300,9 +328,19 @@ public class EnvironmentAgent extends Agent {
             int carriedId = world.getAgentCarryingVictimId().getOrDefault(name, -1);
             int colorIdx = "RESCUER".equals(role) ? (rescuerIdx++) : 0;
 
-            String intention = carriedId > 0 ? "Delivering Victim #" + carriedId + " to Hospital" :
-                    (disabled > 0 ? "Disabled (" + disabled + " turns left)" : "Active scouting");
-            String rule = "Rule 3: Exploring frontier";
+            String intention;
+            if ("COMMAND".equals(role)) {
+                intention = "Strategy: " + latestStrategy + " [" + latestStrategyReason + "]";
+            } else if (carriedId > 0) {
+                intention = "Delivering Victim #" + carriedId + " to Hospital";
+            } else if (disabled > 0) {
+                intention = "Disabled (" + disabled + " turns left)";
+            } else if ("RESCUER".equals(role) && rescuerTargetVictim.containsKey(name)) {
+                intention = "Moving to rescue Victim #" + rescuerTargetVictim.get(name);
+            } else {
+                intention = "Active scouting";
+            }
+            String rule = "DRONE".equals(role) ? "Subsumption Rule: Frontier Scout" : "BDI: Plan Execution";
 
             agentSnapshots.add(new SimulationSnapshot.AgentSnapshot(
                     name, role, pos, prev, disabled, carriedId, intention,
@@ -321,34 +359,56 @@ public class EnvironmentAgent extends Agent {
             }
         }
 
-        Set<Position> commandExplored = new HashSet<>();
-        for (Victim v : world.getVictims()) {
-            if (v.isDiscovered()) commandExplored.add(v.getPosition());
-        }
-        for (Position f : world.getFireModel().getActiveFires()) commandExplored.add(f);
-        for (Position a : world.getFireModel().getAshes()) commandExplored.add(a);
-        for (Position hp : config.getHospitalPositions()) commandExplored.add(hp);
+        // Cumulative explored calculation
         for (Position ap : world.getAgentPositions().values()) {
             for (int dx = -2; dx <= 2; dx++) {
                 for (int dy = -2; dy <= 2; dy++) {
                     int nx = ap.getX() + dx;
                     int ny = ap.getY() + dy;
                     if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
-                        commandExplored.add(new Position(nx, ny));
+                        cumulativeExplored.add(new Position(nx, ny));
                     }
                 }
             }
         }
+        for (Victim v : world.getVictims()) {
+            if (v.isDiscovered()) cumulativeExplored.add(v.getPosition());
+        }
+        for (Position f : world.getFireModel().getActiveFires()) cumulativeExplored.add(f);
+        for (Position a : world.getFireModel().getAshes()) cumulativeExplored.add(a);
+        for (Position hp : config.getHospitalPositions()) cumulativeExplored.add(hp);
 
-        double exploredPct = world.getExplorationPercentage(commandExplored);
+        double exploredPct = world.getExplorationPercentage(cumulativeExplored);
+
+        // Build KnownVictims list for Command Center card
+        List<SimulationSnapshot.KnownVictimSnapshot> knownVictimsList = new ArrayList<>();
+        for (Victim v : world.getVictims()) {
+            if (v.isDiscovered() || v.isCarried() || v.isRescued() || v.isLostToFire()) {
+                String assignedRescuer = victimAssignments.get(v.getId());
+                int minFireDist = Integer.MAX_VALUE;
+                for (Position f : world.getFireModel().getActiveFires()) {
+                    int d = v.getPosition().manhattanDistance(f);
+                    if (d < minFireDist) minFireDist = d;
+                }
+                double urgency = 0.0;
+                if (!v.isRescued() && !v.isLostToFire()) {
+                    double bonus = minFireDist < Integer.MAX_VALUE ? config.getUrgencyFireWeight() / (minFireDist + config.getUrgencyDistEpsilon()) : 0.0;
+                    urgency = config.getUrgencyBase() + bonus;
+                }
+                String status = v.isRescued() ? "RESCUED" : (v.isLostToFire() ? "LOST" : (v.isCarried() ? "CARRIED" : (assignedRescuer != null ? "ASSIGNED" : "UNASSIGNED")));
+                knownVictimsList.add(new SimulationSnapshot.KnownVictimSnapshot(
+                        v.getId(), v.getPosition(), status, assignedRescuer, urgency, minFireDist < Integer.MAX_VALUE ? minFireDist : -1, v.isThreatened()
+                ));
+            }
+        }
 
         return new SimulationSnapshot(
                 world.getCurrentTurn(), config.getMaxTurns(), world.getScore(),
                 world.getVictimsRescued(), world.getVictimsLost(), world.getVictims().size(),
                 exploredPct, w, h, gridCopy, world.getFireModel().getActiveFires(),
-                world.getFireModel().getAshes(), warningHatch, commandExplored,
-                victimSnapshots, agentSnapshots, Strategy.RESCUE, "Active rescue operations in progress",
-                Collections.emptyList(), Collections.emptyList(), Collections.emptyList(),
+                world.getFireModel().getAshes(), warningHatch, cumulativeExplored,
+                victimSnapshots, agentSnapshots, latestStrategy, latestStrategyReason,
+                knownVictimsList, completedAuctions, Collections.emptyList(),
                 Collections.emptyList(), world.isGameOver()
         );
     }

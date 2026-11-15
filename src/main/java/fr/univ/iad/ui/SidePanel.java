@@ -62,6 +62,7 @@ public class SidePanel extends JPanel {
     private final JTextArea cnetDetailsArea = new JTextArea(4, 25);
     private final DefaultListModel<String> auctionHistoryModel = new DefaultListModel<>();
     private final JList<String> auctionHistoryList = new JList<>(auctionHistoryModel);
+    private AuctionRecord lastAuction = null;
 
     // Card 6: Event Log with Filter Chips & Raw ACL Toggle
     private final DefaultListModel<SimulationEvent> eventListModel = new DefaultListModel<>();
@@ -375,10 +376,14 @@ public class SidePanel extends JPanel {
 
         // 5. Contract Net View
         if (snapshot.recentAuctions != null && !snapshot.recentAuctions.isEmpty()) {
-            AuctionRecord last = snapshot.recentAuctions.get(snapshot.recentAuctions.size() - 1);
-            cnetDetailsArea.setText("Auction for " + last.taskId + " (Victim #" + last.victimId + "):\n"
-                    + "Winner: " + last.winner + " (Bid: " + String.format("%.1f", last.winningBid) + ")\n"
-                    + "Bids: " + last.bids);
+            lastAuction = snapshot.recentAuctions.get(snapshot.recentAuctions.size() - 1);
+        }
+        if (lastAuction != null) {
+            cnetDetailsArea.setText("Last Auction for " + lastAuction.taskId + " (Victim #" + lastAuction.victimId + "):\n"
+                    + "Winner: " + lastAuction.winner + " (Bid: " + String.format("%.1f", lastAuction.winningBid) + ")\n"
+                    + "Bids: " + lastAuction.bids);
+        } else {
+            cnetDetailsArea.setText("No auctions conducted yet.\nWaiting for survivor discoveries...");
         }
     }
 
@@ -395,6 +400,8 @@ public class SidePanel extends JPanel {
             nameLbl.setFont(new Font("SansSerif", Font.BOLD, 10));
             if ("RESCUER".equalsIgnoreCase(a.role)) {
                 nameLbl.setForeground(GridPanel.RESCUER_COLORS[a.colorIndex % GridPanel.RESCUER_COLORS.length]);
+            } else if ("COMMAND".equalsIgnoreCase(a.role)) {
+                nameLbl.setForeground(new Color(41, 128, 185));
             } else {
                 nameLbl.setForeground(GridPanel.DRONE_COLOR);
             }
