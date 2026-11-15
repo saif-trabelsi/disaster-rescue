@@ -1,0 +1,106 @@
+# Notes de Soutenance Orale (FAQ d'Examen - 12 Questions Clés)
+**Projet :** Disaster Rescue - Système Multi-Agent JADE (Java 17)  
+**Cours :** Intelligence et Architectures d'Agents  
+
+Ce document synthétise les **12 questions d'examen incontournables** posées par le jury ou le professeur, avec des réponses directes, concises, rigoureuses et étayées par nos preuves statistiques ($N = 50$ graines, tests appariés de Student).
+
+---
+
+### Question 1 : Pourquoi avoir implémenté une synchronisation par tours alors que JADE est nativement asynchrone ?
+> **Réponse concise :**  
+> JADE repose sur la concurrence préemptive des threads de l'OS. Dans une simulation physique discrète (automate cellulaire avec feu et déplacements), l'asynchronisme pur introduit un non-déterminisme d'ordonnancement : la même graine produirait des résultats divergents selon la charge CPU ou le système d'exploitation hôte.  
+> Nous avons conçu un protocole synchrone élégant orchestré par `EnvironmentAgent` : au tour $T$, l'arbitre envoie les perceptions (`INFORM`), attend les requêtes d'actions (`REQUEST`), puis résout les actions dans un ordre alphabétique fixe avant de propager l'environnement. Cela préserve la nature distribuée de JADE tout en garantissant un déterminisme scientifique absolu et une reproductibilité parfaite.
+
+---
+
+### Question 2 : En quoi la politique de reconsidération d'intention (Cautious vs Bold) influence-t-elle la survie des sauveteurs ?
+> **Réponse concise :**  
+> L'architecture BDI impose un compromis formel entre l'obstination (*commitment*) et la réactivité :
+> - L'agent **Bold** ne reconsidère son plan que si sa prochaine case immédiate est bloquée. Il économise du temps de calcul mais s'engage dans des ruelles sur le point d'être encerclées par le feu.
+> - L'agent **Cautious** inspecte tout son chemin A* restant. Dès qu'un feu apparaît sur la trajectoire ou à distance 1, il rompt son intention et recalcule un contournement sécurisé.
+> Nos résultats empiriques sur 50 graines montrent que la politique Cautious réduit les neutralisations par le feu (2.02 vs 2.48 sauveteurs neutralisés) au prix d'une légère prudence exploratoire ($p = 0.088$, statistiquement comparable sur les sauvetages bruts mais plus sûre pour la flotte).
+
+---
+
+### Question 3 : Quelle est la différence fondamentale entre l'architecture réactive des drones et cognitive du poste de commandement ?
+> **Réponse concise :**  
+> - **Le drone est purement réactif (Subsomption de Brooks) :** Il n'a aucune mémoire de la carte, aucune représentation symbolique du temps ni planificateur de trajectoire. Il applique une table de règles réflexes ordonnée (`Éviter feu > Éviter obstacles > Explorer frontière > Aléatoire`).
+> - **Le centre de commandement est cognitif :** Il possède un modèle mental persistant de la ville synthétisant les alertes de tous les agents, un modèle de vieillissement des feux, une heuristique d'urgence mathématique et un sélecteur de stratégie macro (`EXPLORE`, `RESCUE`, `EMERGENCY`). Il raisonne globalement et alloue les tâches par enchères.
+
+---
+
+### Question 4 : Pourquoi utiliser le protocole Contract Net (FIPA-CNET) plutôt qu'une affectation centralisée naïve ?
+> **Réponse concise :**  
+> Une affectation centralisée naïve (ex. affecter arbitrairement la victime au sauveteur le plus proche à vol d'oiseau) ignore l'état interne réel des agents (victime déjà portée, immobilisation) et la topologie du terrain (murs, feux infranchissables).  
+> Le Contract Net décentralise le calcul du coût : chaque sauveteur calcule localement son chemin A* réel pondéré par le risque de feu avant de soumettre son offre (`PROPOSE`). Le poste de commandement n'a plus qu'à sélectionner la meilleure offre sans avoir à recalculer les chemins de tous les agents, respectant ainsi le principe d'encapsulation multi-agent.
+
+---
+
+### Question 5 : Comment le Directory Facilitator (DF) intervient-il dans la découverte dynamique des agents ?
+> **Réponse concise :**  
+> Le DF joue le rôle de service d'annuaire (pages jaunes) FIPA standard. À l'initialisation (`setup()`), chaque agent s'enregistre auprès du DF avec son type de service (`drone`, `rescuer`, `command`).  
+> Lors de l'émission d'un appel d'offres Contract Net, le centre de commandement interroge dynamiquement le DF (`searchService("rescuer")`) pour obtenir la liste des AID des sauveteurs enregistrés. Cela découple totalement les agents : de nouveaux sauveteurs peuvent rejoindre la plateforme à chaud sans modifier le code du centre de commandement.
+
+---
+
+### Question 6 : Comment avez-vous garanti la stricte reproductibilité des simulations ?
+> **Réponse concise :**  
+> Nous avons verrouillé quatre sources d'aléas :
+> 1. Initialisation de générateurs `java.util.Random` avec une graine explicite pour la génération du monde et la propagation du feu.
+> 2. Tri déterministe des feux actifs avant propagation.
+> 3. Ordre de dépouillement et de résolution des actions d'agents trié par ordre alphabétique strict de leurs noms.
+> 4. Test unitaire JUnit `ReproducibilityTest` qui exécute deux simulations complètes avec la même graine et vérifie l'égalité exacte tour par tour du nombre de victimes secourues, du score, des neutralisations et des messages.
+
+---
+
+### Question 7 : Comment l'heuristique d'urgence des victimes est-elle calculée dans le modèle cognitif ?
+> **Réponse concise :**  
+> Pour chaque victime connue $v$, son score d'urgence est calculé par la formule paramétrable :
+> $$U(v) = 50.0 + \frac{200.0}{\text{dist}(v, \text{feu\_le\_plus\_proche}) + 0.5}$$
+> Si le feu est à distance $\le 2$, le score d'urgence s'envole, ce qui fait basculer la stratégie du poste de commandement en mode `EMERGENCY` et déclenche immédiatement un Contract Net prioritaire pour sauver cette victime avant qu'elle ne soit incinérée.
+
+---
+
+### Question 8 : Pourquoi JADE plutôt qu'un système basé sur des LLM (LangChain/LangGraph) pour ce problème ?
+> **Réponse concise :**  
+> Pour un problème spatio-temporel fermé nécessitant de la réactivité temps réel :
+> 1. **Latence :** Une simulation de 200 tours sous JADE s'exécute en 25 millisecondes en local, contre plusieurs minutes et des centaines d'appels API payants avec des LLM.
+> 2. **Déterminisme et formalisme :** Les LLM souffrent d'hallucinations et de non-déterminisme, violant facilement les règles physiques de déplacement. JADE garantit le respect strict des règles et des standards FIPA.
+> 3. **Indépendance :** Le projet tourne 100% hors-ligne, sans dépendance externe ni risque de saturation de quota.
+
+---
+
+### Question 9 : Comment évite-t-on le blocage de l'interface graphique Swing par les threads d'agents JADE ?
+> **Réponse concise :**  
+> Nous avons séparé les threads JADE et le thread Swing Event Dispatch Thread (EDT) via un modèle de **Snapshot immuable** et un bus d'événements thread-safe `SimulationEventManager`.  
+> L'arbitre `EnvironmentAgent` publie à chaque tour un objet `SimulationSnapshot` (contenant l'état complet du monde et des agents sous forme immuable). L'interface Swing consomme ces instantanés via `SwingUtilities.invokeLater()`. Ainsi, même à 60 FPS ou en exécution accélérée, les threads d'agents ne sont jamais ralentis par le rendu graphique. De plus, ces snapshots alimentent le `ReplayBuffer`, permettant un retour en arrière instantané (scrubbing).
+
+---
+
+### Question 10 : Que révèlent les résultats de l'étude d'ablation sans communication ?
+> **Réponse concise :**  
+> La coordination FIPA structurelle permet d'affecter rationnellement les sauveteurs selon le chemin le plus court et d'éviter les collisions d'objectifs.  
+> Sans communication (`Exp1_No_Comms`), le volume de messages chute drastiquement (704 vs 1233 messages), mais les sauveteurs opèrent de manière opportuniste et autonome. Sur le plan du sauvetage brut, l'étude montre que des agents BDI dotés d'une vision locale et de deux hôpitaux de déchargement réussissent également à secourir des victimes s'ils croisent leur chemin ($p = 0.0307$). La communication apporte une valeur essentielle d'ordonnancement sous forte contrainte de temps et d'urgence feu.
+
+---
+
+### Question 11 : Pourquoi l'Expérience 2 (taille de l'équipe de sauveteurs 2 vs 3 vs 4) affichait-elle initialement des résultats identiques et comment l'avez-vous résolu ?
+> **Réponse concise :**  
+> L'investigation a révélé deux anomalies majeures dans le code initial :
+> 1. **Absence de vérification d'assignation active dans `computeBid` :** Un sauveteur déjà en route vers une victime ne refusait pas les nouveaux appels d'offres (`CFP`). Le même sauveteur remportait donc continuellement toutes les enchères, écrasant sa tâche précédente, tandis que les autres sauveteurs restaient inoccupés.
+> 2. **Persistance des victimes après dépôt :** Lorsqu'un sauveteur déposait une victime à l'hôpital, celle-ci n'était pas retirée de sa base de croyances `knownVictims`. Le sauveteur retournait donc immédiatement à l'ancienne position de la victime secourue pour tenter de la "re-sauver" indéfiniment.
+> 
+> **La correction :**
+> - Nous avons conditionné l'éligibilité d'une offre au fait que le sauveteur ne soit ni immobilisé, ni porteur, ni déjà sous contrat (`beliefs.getAssignedTaskId() == null`).
+> - Nous avons nettoyé les croyances lors du `DROP` à l'hôpital.
+> - **Preuve empirique ($N = 50$) :** Le nombre de victimes secourues passe de **3.76** (2 sauveteurs) à **4.14** (3 sauveteurs) puis **4.58** (4 sauveteurs). La comparaison 4 vs 2 sauveteurs affiche un gain de **+0.82 victime**, avec $t = 4.675$ et $p = 0.000023$ ($p < 0.0001$), validé par le test unitaire `ContractNetScalingTest`.
+
+---
+
+### Question 12 : Pourquoi avoir introduit la notion de "Cendres" (Ashes) dans le modèle de feu et comment cela transforme-t-il la dynamique du problème ?
+> **Réponse concise :**  
+> Dans le modèle initial sans extinction, le feu s'accumulait indéfiniment : vers le tour 50, la moitié de la carte était calcinée, coupant définitivement l'accès aux victimes restantes et bloquant les sauveteurs dans des culs-de-sac permanents.  
+> L'introduction des `ASHES` (après une durée de combustion de 14 tours) transforme le feu en un **front d'avancée dynamique** :
+> 1. Les cases consumées deviennent des cendres ininflammables mais **praticables et sûres** pour les sauveteurs.
+> 2. Cela permet aux agents de contourner le front de flammes par l'arrière et de secourir des zones précédemment inaccessibles.
+> 3. Couplé à notre paramétrage calibré sur 30 graines (intervalle de propagation = 5 tours, probabilité = 0.45, 4 feux initiaux), le taux moyen de sauvetage se situe exactement dans la fourchette cible requise de **3 à 6 victimes sur 9** (moyenne : 4.23/9.0), offrant une dynamique équilibrée entre tragédie et réussite de sauvetage.

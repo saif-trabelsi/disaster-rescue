@@ -1,0 +1,456 @@
+package fr.univ.iad.ui;
+
+import fr.univ.iad.agents.CommandCenterAgent.Strategy;
+import fr.univ.iad.comm.SimulationEvent;
+import fr.univ.iad.core.SimulationSnapshot;
+import fr.univ.iad.core.SimulationSnapshot.AgentSnapshot;
+import fr.univ.iad.core.SimulationSnapshot.AuctionRecord;
+import fr.univ.iad.core.SimulationSnapshot.KnownVictimSnapshot;
+import fr.univ.iad.core.SimulationSnapshot.VictimSnapshot;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.border.TitledBorder;
+import javax.swing.table.DefaultTableModel;
+import java.awt.*;
+import java.util.*;
+import java.util.List;
+
+/**
+ * Collapsible card-based inspection side panel providing deep visual observability
+ * into the Multi-Agent System (Cognitive Command Center, BDI Rescuers, Reactive Drones,
+ * Contract Net auctions, and filterable FIPA event logs).
+ */
+public class SidePanel extends JPanel {
+    private static final long serialVersionUID = 1L;
+
+    // Card 1: Mission Status KPIs
+    private final JLabel rescuedNum = new JLabel("0", SwingConstants.CENTER);
+    private final JLabel lostNum = new JLabel("0", SwingConstants.CENTER);
+    private final JLabel remainingNum = new JLabel("9", SwingConstants.CENTER);
+    private final JLabel scoreNum = new JLabel("0 pts", SwingConstants.CENTER);
+    private final JProgressBar exploredBar = new JProgressBar(0, 100);
+    private final JLabel exploredLabel = new JLabel("0.0%");
+    private final JProgressBar turnBar = new JProgressBar(0, 200);
+    private final JLabel turnLabel = new JLabel("Turn 0 / 200");
+
+    // Card 2: Command Center Strategy
+    private final JLabel strategyBadge = new JLabel("EXPLORE", SwingConstants.CENTER);
+    private final JLabel strategyReasonLabel = new JLabel("Scouting map to discover survivors");
+    private final DefaultTableModel urgencyTableModel = new DefaultTableModel(
+            new Object[]{"ID", "Pos", "Dist Fire", "Urgency", "Assigned", "Status"}, 0
+    ) {
+        @Override
+        public boolean isCellEditable(int r, int c) { return false; }
+    };
+    private final JTable urgencyTable = new JTable(urgencyTableModel);
+
+    // Card 3: Team Roster
+    private final JPanel teamContainer = new JPanel();
+
+    // Card 4: Victims Table
+    private final DefaultTableModel victimsTableModel = new DefaultTableModel(
+            new Object[]{"ID", "Position", "Status", "Assigned To", "Threatened"}, 0
+    ) {
+        @Override
+        public boolean isCellEditable(int r, int c) { return false; }
+    };
+    private final JTable victimsTable = new JTable(victimsTableModel);
+
+    // Card 5: Contract Net Live View
+    private final JLabel cnetStepLabel = new JLabel("CFP ➔ Bids ➔ Evaluation ➔ Task Award");
+    private final JTextArea cnetDetailsArea = new JTextArea(4, 25);
+    private final DefaultListModel<String> auctionHistoryModel = new DefaultListModel<>();
+    private final JList<String> auctionHistoryList = new JList<>(auctionHistoryModel);
+
+    // Card 6: Event Log with Filter Chips & Raw ACL Toggle
+    private final DefaultListModel<SimulationEvent> eventListModel = new DefaultListModel<>();
+    private final List<SimulationEvent> allEvents = new ArrayList<>();
+    private final JList<String> eventListView = new JList<>();
+    private final DefaultListModel<String> formattedEventsModel = new DefaultListModel<>();
+    private String currentFilter = "ALL";
+    private boolean rawAclEnabled = false;
+
+    // Callback when user clicks a victim in the tables
+    public interface VictimSelectCallback {
+        void onVictimSelected(int victimId);
+    }
+    private VictimSelectCallback victimSelectCallback;
+
+    public SidePanel() {
+        setPreferredSize(new Dimension(460, 800));
+        setLayout(new BorderLayout());
+        setBackground(new Color(245, 247, 250));
+
+        // Use a scrollable container with collapsible titled cards
+        JPanel contentPanel = new JPanel();
+        contentPanel.setLayout(new BoxLayout(contentPanel, BoxLayout.Y_AXIS));
+        contentPanel.setBorder(new EmptyBorder(8, 8, 8, 8));
+        contentPanel.setBackground(new Color(245, 247, 250));
+
+        // 1. Mission Status Card
+        contentPanel.add(createMissionStatusCard());
+        contentPanel.add(Box.createVerticalStrut(8));
+
+        // 2. Command Center Strategy Card
+        contentPanel.add(createCommandCenterCard());
+        contentPanel.add(Box.createVerticalStrut(8));
+
+        // 3. Team Roster Card
+        contentPanel.add(createTeamRosterCard());
+        contentPanel.add(Box.createVerticalStrut(8));
+
+        // 4. Victims Table Card
+        contentPanel.add(createVictimsCard());
+        contentPanel.add(Box.createVerticalStrut(8));
+
+        // 5. Contract Net Live View Card
+        contentPanel.add(createContractNetCard());
+        contentPanel.add(Box.createVerticalStrut(8));
+
+        // 6. Event Log Card
+        contentPanel.add(createEventLogCard());
+
+        JScrollPane scrollPane = new JScrollPane(contentPanel);
+        scrollPane.getVerticalScrollBar().setUnitIncrement(16);
+        scrollPane.setBorder(null);
+        add(scrollPane, BorderLayout.CENTER);
+    }
+
+    public void setVictimSelectCallback(VictimSelectCallback callback) {
+        this.victimSelectCallback = callback;
+    }
+
+    private JPanel createMissionStatusCard() {
+        JPanel card = new JPanel(new BorderLayout(6, 6));
+        card.setBorder(createCardBorder("Mission Status KPIs"));
+        card.setBackground(Color.WHITE);
+
+        // KPI Counters Grid (Rescued, Lost, Remaining, Score)
+        JPanel counters = new JPanel(new GridLayout(1, 4, 6, 4));
+        counters.setOpaque(false);
+
+        counters.add(createKpiBox("Rescued", rescuedNum, new Color(39, 174, 96)));
+        counters.add(createKpiBox("Lost", lostNum, new Color(192, 57, 43)));
+        counters.add(createKpiBox("Remaining", remainingNum, new Color(127, 140, 141)));
+        counters.add(createKpiBox("Score", scoreNum, new Color(41, 128, 185)));
+
+        // Progress bars (Explored %, Turn %)
+        JPanel bars = new JPanel(new GridLayout(2, 1, 4, 4));
+        bars.setOpaque(false);
+
+        JPanel expRow = new JPanel(new BorderLayout(6, 0));
+        expRow.setOpaque(false);
+        expRow.add(new JLabel("Explored:"), BorderLayout.WEST);
+        exploredBar.setStringPainted(true);
+        exploredBar.setForeground(new Color(41, 128, 185));
+        expRow.add(exploredBar, BorderLayout.CENTER);
+        bars.add(expRow);
+
+        JPanel turnRow = new JPanel(new BorderLayout(6, 0));
+        turnRow.setOpaque(false);
+        turnRow.add(new JLabel("Timeline:"), BorderLayout.WEST);
+        turnBar.setStringPainted(true);
+        turnBar.setForeground(new Color(52, 73, 94));
+        turnRow.add(turnBar, BorderLayout.CENTER);
+        bars.add(turnRow);
+
+        card.add(counters, BorderLayout.NORTH);
+        card.add(bars, BorderLayout.SOUTH);
+        return card;
+    }
+
+    private JPanel createKpiBox(String title, JLabel valueLabel, Color valueColor) {
+        JPanel box = new JPanel(new BorderLayout(2, 2));
+        box.setBackground(new Color(248, 249, 251));
+        box.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(230, 233, 240)),
+                new EmptyBorder(4, 4, 4, 4)
+        ));
+
+        JLabel titleLbl = new JLabel(title, SwingConstants.CENTER);
+        titleLbl.setFont(new Font("SansSerif", Font.PLAIN, 10));
+        titleLbl.setForeground(new Color(110, 115, 125));
+
+        valueLabel.setFont(new Font("SansSerif", Font.BOLD, 15));
+        valueLabel.setForeground(valueColor);
+
+        box.add(titleLbl, BorderLayout.NORTH);
+        box.add(valueLabel, BorderLayout.CENTER);
+        return box;
+    }
+
+    private JPanel createCommandCenterCard() {
+        JPanel card = new JPanel(new BorderLayout(6, 6));
+        card.setBorder(createCardBorder("Command Center (Cognitive Architecture)"));
+        card.setBackground(Color.WHITE);
+
+        // Strategy Badge & Explanation
+        JPanel stratHeader = new JPanel(new BorderLayout(6, 4));
+        stratHeader.setOpaque(false);
+
+        strategyBadge.setOpaque(true);
+        strategyBadge.setBackground(new Color(41, 128, 185));
+        strategyBadge.setForeground(Color.WHITE);
+        strategyBadge.setFont(new Font("SansSerif", Font.BOLD, 13));
+        strategyBadge.setBorder(new EmptyBorder(4, 10, 4, 10));
+
+        strategyReasonLabel.setFont(new Font("SansSerif", Font.ITALIC, 11));
+        strategyReasonLabel.setForeground(new Color(70, 75, 85));
+
+        stratHeader.add(strategyBadge, BorderLayout.WEST);
+        stratHeader.add(strategyReasonLabel, BorderLayout.CENTER);
+
+        // Urgency Queue Table
+        urgencyTable.setFont(new Font("SansSerif", Font.PLAIN, 10));
+        urgencyTable.setRowHeight(18);
+        JScrollPane scroll = new JScrollPane(urgencyTable);
+        scroll.setPreferredSize(new Dimension(420, 90));
+        scroll.setBorder(BorderFactory.createLineBorder(new Color(230, 233, 240)));
+
+        card.add(stratHeader, BorderLayout.NORTH);
+        card.add(scroll, BorderLayout.CENTER);
+        return card;
+    }
+
+    private JPanel createTeamRosterCard() {
+        JPanel card = new JPanel(new BorderLayout(4, 4));
+        card.setBorder(createCardBorder("Team Roster (BDI Rescuers & Reactive Drones)"));
+        card.setBackground(Color.WHITE);
+
+        teamContainer.setLayout(new BoxLayout(teamContainer, BoxLayout.Y_AXIS));
+        teamContainer.setOpaque(false);
+
+        JScrollPane scroll = new JScrollPane(teamContainer);
+        scroll.setPreferredSize(new Dimension(420, 130));
+        scroll.setBorder(null);
+        card.add(scroll, BorderLayout.CENTER);
+        return card;
+    }
+
+    private JPanel createVictimsCard() {
+        JPanel card = new JPanel(new BorderLayout(4, 4));
+        card.setBorder(createCardBorder("Victims Registry (Click row to locate)"));
+        card.setBackground(Color.WHITE);
+
+        victimsTable.setFont(new Font("SansSerif", Font.PLAIN, 10));
+        victimsTable.setRowHeight(18);
+        victimsTable.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting() && victimsTable.getSelectedRow() >= 0) {
+                int row = victimsTable.getSelectedRow();
+                Object idObj = victimsTableModel.getValueAt(row, 0);
+                if (idObj instanceof Integer && victimSelectCallback != null) {
+                    victimSelectCallback.onVictimSelected((Integer) idObj);
+                }
+            }
+        });
+
+        JScrollPane scroll = new JScrollPane(victimsTable);
+        scroll.setPreferredSize(new Dimension(420, 95));
+        scroll.setBorder(BorderFactory.createLineBorder(new Color(230, 233, 240)));
+        card.add(scroll, BorderLayout.CENTER);
+        return card;
+    }
+
+    private JPanel createContractNetCard() {
+        JPanel card = new JPanel(new BorderLayout(4, 4));
+        card.setBorder(createCardBorder("FIPA Contract Net Live Auction"));
+        card.setBackground(Color.WHITE);
+
+        cnetStepLabel.setFont(new Font("SansSerif", Font.BOLD, 10));
+        cnetStepLabel.setForeground(new Color(41, 128, 185));
+        card.add(cnetStepLabel, BorderLayout.NORTH);
+
+        cnetDetailsArea.setEditable(false);
+        cnetDetailsArea.setFont(new Font("Monospaced", Font.PLAIN, 10));
+        cnetDetailsArea.setBackground(new Color(248, 249, 251));
+        cnetDetailsArea.setText("No active auctions in this turn.");
+        card.add(new JScrollPane(cnetDetailsArea), BorderLayout.CENTER);
+
+        return card;
+    }
+
+    private JPanel createEventLogCard() {
+        JPanel card = new JPanel(new BorderLayout(4, 4));
+        card.setBorder(createCardBorder("Simulation Event Log (FIPA-ACL)"));
+        card.setBackground(Color.WHITE);
+
+        // Filter chips bar + Raw ACL toggle
+        JPanel filterBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        filterBar.setOpaque(false);
+
+        String[] chips = {"ALL", "Victims", "Fire", "Strategy", "C-Net"};
+        for (String chip : chips) {
+            JButton btn = new JButton(chip);
+            btn.setFont(new Font("SansSerif", Font.PLAIN, 9));
+            btn.setMargin(new Insets(1, 4, 1, 4));
+            btn.addActionListener(e -> {
+                currentFilter = chip;
+                applyEventFilter();
+            });
+            filterBar.add(btn);
+        }
+
+        JCheckBox rawToggle = new JCheckBox("Raw ACL", rawAclEnabled);
+        rawToggle.setFont(new Font("SansSerif", Font.PLAIN, 9));
+        rawToggle.setOpaque(false);
+        rawToggle.addActionListener(e -> {
+            rawAclEnabled = rawToggle.isSelected();
+            applyEventFilter();
+        });
+        filterBar.add(rawToggle);
+
+        eventListView.setModel(formattedEventsModel);
+        eventListView.setFont(new Font("Monospaced", Font.PLAIN, 10));
+        JScrollPane scroll = new JScrollPane(eventListView);
+        scroll.setPreferredSize(new Dimension(420, 110));
+
+        card.add(filterBar, BorderLayout.NORTH);
+        card.add(scroll, BorderLayout.CENTER);
+        return card;
+    }
+
+    private TitledBorder createCardBorder(String title) {
+        return BorderFactory.createTitledBorder(
+                BorderFactory.createLineBorder(new Color(215, 220, 230), 1, true),
+                title, TitledBorder.LEFT, TitledBorder.TOP,
+                new Font("SansSerif", Font.BOLD, 11), new Color(44, 62, 80)
+        );
+    }
+
+    public void updateSnapshot(SimulationSnapshot snapshot) {
+        if (snapshot == null) return;
+
+        // 1. Mission Status KPIs
+        rescuedNum.setText(String.valueOf(snapshot.victimsRescued));
+        lostNum.setText(String.valueOf(snapshot.victimsLost));
+        int remaining = snapshot.totalVictims - snapshot.victimsRescued - snapshot.victimsLost;
+        remainingNum.setText(String.valueOf(Math.max(0, remaining)));
+        scoreNum.setText(snapshot.score + " pts");
+
+        int expPct = (int) Math.round(snapshot.mapExploredPercentage);
+        exploredBar.setValue(expPct);
+        exploredBar.setString(String.format("%.1f%%", snapshot.mapExploredPercentage));
+
+        turnBar.setMaximum(snapshot.maxTurns);
+        turnBar.setValue(snapshot.turn);
+        turnBar.setString("Turn " + snapshot.turn + " / " + snapshot.maxTurns);
+
+        // 2. Command Center Strategy
+        Strategy strat = snapshot.strategy != null ? snapshot.strategy : Strategy.EXPLORE;
+        strategyBadge.setText(strat.name());
+        if (strat == Strategy.EMERGENCY) {
+            strategyBadge.setBackground(new Color(192, 57, 43));
+        } else if (strat == Strategy.RESCUE) {
+            strategyBadge.setBackground(new Color(230, 126, 34));
+        } else {
+            strategyBadge.setBackground(new Color(41, 128, 185));
+        }
+        strategyReasonLabel.setText(snapshot.strategyReason != null ? snapshot.strategyReason : "Patrolling");
+
+        // Urgency Queue
+        urgencyTableModel.setRowCount(0);
+        for (KnownVictimSnapshot kv : snapshot.knownVictims) {
+            urgencyTableModel.addRow(new Object[]{
+                    "#" + kv.id, kv.position, kv.distanceToFire,
+                    String.format("%.1f", kv.urgency),
+                    kv.assignedRescuer != null ? kv.assignedRescuer : "None",
+                    kv.status
+            });
+        }
+
+        // 3. Team Roster Cards
+        updateTeamRoster(snapshot.agents);
+
+        // 4. Victims Table
+        victimsTableModel.setRowCount(0);
+        for (VictimSnapshot v : snapshot.victims) {
+            String status = v.rescued ? "RESCUED" : (v.lost ? "LOST" : (v.carried ? "CARRIED" : (v.discovered ? "DISCOVERED" : "HIDDEN")));
+            victimsTableModel.addRow(new Object[]{
+                    v.id, v.position, status,
+                    v.carriedBy != null ? v.carriedBy : "-",
+                    v.threatened ? "YES ⚠️" : "No"
+            });
+        }
+
+        // 5. Contract Net View
+        if (snapshot.recentAuctions != null && !snapshot.recentAuctions.isEmpty()) {
+            AuctionRecord last = snapshot.recentAuctions.get(snapshot.recentAuctions.size() - 1);
+            cnetDetailsArea.setText("Auction for " + last.taskId + " (Victim #" + last.victimId + "):\n"
+                    + "Winner: " + last.winner + " (Bid: " + String.format("%.1f", last.winningBid) + ")\n"
+                    + "Bids: " + last.bids);
+        }
+    }
+
+    private void updateTeamRoster(List<AgentSnapshot> agents) {
+        teamContainer.removeAll();
+        if (agents == null) return;
+
+        for (AgentSnapshot a : agents) {
+            JPanel row = new JPanel(new BorderLayout(4, 2));
+            row.setOpaque(false);
+            row.setBorder(new EmptyBorder(2, 2, 2, 2));
+
+            JLabel nameLbl = new JLabel(a.name + " [" + a.role + "]");
+            nameLbl.setFont(new Font("SansSerif", Font.BOLD, 10));
+            if ("RESCUER".equalsIgnoreCase(a.role)) {
+                nameLbl.setForeground(GridPanel.RESCUER_COLORS[a.colorIndex % GridPanel.RESCUER_COLORS.length]);
+            } else {
+                nameLbl.setForeground(GridPanel.DRONE_COLOR);
+            }
+
+            JLabel descLbl = new JLabel(a.currentIntention != null ? a.currentIntention : a.activeRule);
+            descLbl.setFont(new Font("SansSerif", Font.PLAIN, 9));
+            descLbl.setForeground(new Color(80, 85, 95));
+
+            row.add(nameLbl, BorderLayout.WEST);
+            row.add(descLbl, BorderLayout.CENTER);
+            teamContainer.add(row);
+        }
+        teamContainer.revalidate();
+        teamContainer.repaint();
+    }
+
+    public void addSimulationEvent(SimulationEvent event) {
+        if (event == null) return;
+        allEvents.add(event);
+        applyEventFilter();
+    }
+
+    private void applyEventFilter() {
+        formattedEventsModel.clear();
+        int start = Math.max(0, allEvents.size() - 60); // show last 60 events
+
+        for (int i = start; i < allEvents.size(); i++) {
+            SimulationEvent ev = allEvents.get(i);
+            boolean match = false;
+
+            if ("ALL".equalsIgnoreCase(currentFilter)) match = true;
+            else if ("Victims".equalsIgnoreCase(currentFilter) &&
+                    (ev.getType() == SimulationEvent.EventType.VICTIM_DISCOVERED ||
+                            ev.getType() == SimulationEvent.EventType.VICTIM_RESCUED ||
+                            ev.getType() == SimulationEvent.EventType.VICTIM_LOST)) match = true;
+            else if ("Fire".equalsIgnoreCase(currentFilter) && ev.getType() == SimulationEvent.EventType.FIRE_SPREAD) match = true;
+            else if ("Strategy".equalsIgnoreCase(currentFilter) && ev.getType() == SimulationEvent.EventType.STRATEGY_CHANGED) match = true;
+            else if ("C-Net".equalsIgnoreCase(currentFilter) && ev.getDescription().contains("CFP") || ev.getDescription().contains("AWARD")) match = true;
+
+            if (match) {
+                if (rawAclEnabled) {
+                    formattedEventsModel.addElement("[T=" + ev.getTurn() + "] " + ev.getType() + " " + ev.getSource() + "->" + ev.getDestination() + " " + ev.getDescription());
+                } else {
+                    formattedEventsModel.addElement(String.format("T%03d: %s", ev.getTurn(), ev.getDescription()));
+                }
+            }
+        }
+
+        // Scroll to bottom
+        if (formattedEventsModel.size() > 0) {
+            eventListView.ensureIndexIsVisible(formattedEventsModel.size() - 1);
+        }
+    }
+
+    public void clearEvents() {
+        allEvents.clear();
+        formattedEventsModel.clear();
+    }
+}

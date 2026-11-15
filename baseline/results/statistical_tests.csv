@@ -1,0 +1,8 @@
+Comparison,MeanA,MeanB,MeanDifference,StdDifference,CI95DiffLower,CI95DiffUpper,TStatistic,PValue,StatisticallySignificant
+Exp1_With_Comms vs Exp1_No_Comms,4.14,4.48,-0.34,1.08,-0.65,-0.03,-2.2248,0.030732,true
+Exp2_Rescuers_4 vs Exp2_Rescuers_2,4.58,3.76,0.82,1.24,0.47,1.17,4.6749,0.000023,true
+Exp2_Rescuers_3 vs Exp2_Rescuers_2,4.14,3.76,0.38,1.05,0.08,0.68,2.5648,0.013437,true
+Exp3_With_Drones vs Exp3_No_Drones,4.14,4.22,-0.08,0.78,-0.30,0.14,-0.7268,0.470780,false
+Exp4_Cautious vs Exp4_Bold,4.14,4.30,-0.16,0.65,-0.34,0.02,-1.7398,0.088166,false
+Exp5_Fire_Slow vs Exp5_Fire_Fast,6.90,4.14,2.76,1.61,2.30,3.22,12.1167,0.000000,true
+Exp6_Dynamic_Strategy vs Exp6_Fixed_Rescue,4.14,4.14,0.00,0.00,0.00,0.00,0.0000,1.000000,false
