@@ -37,12 +37,20 @@ public class DroneAgent extends Agent {
     private final Map<Integer, Boolean> reportedVictims = new HashMap<>(); // victimId -> threatened
     private final Set<Position> reportedFires = new HashSet<>();
     private Position previousPosition = null;
+    private int gridWidth = 20;
+    private int gridHeight = 20;
 
     @Override
     protected void setup() {
         Object[] args = getArguments();
         if (args != null && args.length > 0 && args[0] instanceof Boolean) {
             this.communicationEnabled = (Boolean) args[0];
+        }
+        if (args != null && args.length > 1 && args[1] instanceof Integer) {
+            this.gridWidth = (Integer) args[1];
+        }
+        if (args != null && args.length > 2 && args[2] instanceof Integer) {
+            this.gridHeight = (Integer) args[2];
         }
 
         // Register in DF as "drone"
@@ -182,7 +190,7 @@ public class DroneAgent extends Agent {
         }
 
         // Candidate 4-neighbours
-        List<Position> candidates = current.getNeighbours4(20, 20);
+        List<Position> candidates = current.getNeighbours4(gridWidth, gridHeight);
         List<Position> safeMoves = new ArrayList<>();
 
         for (Position candidate : candidates) {
@@ -221,7 +229,7 @@ public class DroneAgent extends Agent {
             }
 
             // Prefer moving toward cells that have fewer perceived walls
-            long walls = pos.getNeighbours4(20, 20).stream()
+            long walls = pos.getNeighbours4(gridWidth, gridHeight).stream()
                     .filter(n -> localMap.get(n) == CellType.WALL)
                     .count();
             score -= (walls * 1.5);

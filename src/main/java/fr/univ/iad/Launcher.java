@@ -122,7 +122,7 @@ public class Launcher {
             for (int i = 1; i <= config.getNumDrones(); i++) {
                 String name = "Drone-" + i;
                 AgentController drone = mainContainer.createNewAgent(name, DroneAgent.class.getName(),
-                        new Object[]{config.isCommunicationEnabled()});
+                        new Object[]{config.isCommunicationEnabled(), config.getGridWidth(), config.getGridHeight()});
                 drone.start();
             }
 

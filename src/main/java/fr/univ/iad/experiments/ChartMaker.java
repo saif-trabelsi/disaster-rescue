@@ -25,6 +25,7 @@ public class ChartMaker {
         new File(outputDir).mkdirs();
 
         generateExp1Chart(groupedResults, outputDir + "/exp1_communication_comparison.png");
+        generateExp1bChart(groupedResults, outputDir + "/exp1b_information_scarcity.png");
         generateExp2Chart(groupedResults, outputDir + "/exp2_rescuers_scaling.png");
         generateExp3Chart(groupedResults, outputDir + "/exp3_drone_impact.png");
         generateExp4Chart(groupedResults, outputDir + "/exp4_reconsideration_policy.png");
@@ -65,6 +66,31 @@ public class ChartMaker {
         JFreeChart chart = ChartFactory.createBarChart(
                 "Experiment 1: Impact of Multi-Agent Coordination (Contract Net vs Ablation)",
                 "Architecture Configuration", "Performance Value", dataset,
+                PlotOrientation.VERTICAL, true, true, false
+        );
+        stylePlot(chart);
+        saveChart(chart, outputPath, 800, 500);
+    }
+
+    public static void generateExp1bChart(Map<String, List<RunResult>> groups, String outputPath) {
+        DefaultCategoryDataset dataset = new DefaultCategoryDataset();
+        List<RunResult> withComm = groups.get("Exp1b_Scarcity_Comms");
+        List<RunResult> noComm = groups.get("Exp1b_Scarcity_NoComms");
+
+        if (withComm != null && noComm != null) {
+            CsvExporter.AggregateStats sWith = new CsvExporter.AggregateStats("With Comms", withComm);
+            CsvExporter.AggregateStats sNo = new CsvExporter.AggregateStats("No Comms", noComm);
+
+            dataset.addValue(sWith.meanRescued, "Victims Rescued (Mean)", "Coordination (30x30, r=1)");
+            dataset.addValue(sNo.meanRescued, "Victims Rescued (Mean)", "No Comms (30x30, r=1)");
+
+            dataset.addValue(sWith.meanExplored, "Explored Map % (Mean)", "Coordination (30x30, r=1)");
+            dataset.addValue(sNo.meanExplored, "Explored Map % (Mean)", "No Comms (30x30, r=1)");
+        }
+
+        JFreeChart chart = ChartFactory.createBarChart(
+                "Experiment 1b: Coordination under Severe Information Scarcity (30x30, r=1)",
+                "Configuration", "Performance Value", dataset,
                 PlotOrientation.VERTICAL, true, true, false
         );
         stylePlot(chart);

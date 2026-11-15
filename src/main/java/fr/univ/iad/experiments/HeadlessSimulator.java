@@ -82,7 +82,7 @@ public class HeadlessSimulator {
                 }
 
                 Position prevPos = previousDronePositions.get(drone);
-                Position move = selectReactiveMove(perc, rng, prevPos);
+                Position move = selectReactiveMove(perc, rng, prevPos, config.getGridWidth(), config.getGridHeight());
                 previousDronePositions.put(drone, perc.position);
                 turnActions.put(drone, new ActionPayload(drone, MessageTypes.ACTION_MOVE, move, currentTurn));
                 totalMessages++; // Action REQUEST
@@ -320,14 +320,14 @@ public class HeadlessSimulator {
                 avgRescueTime, exploredPct, rescuerDisabledEvents, totalMessages);
     }
 
-    private static Position selectReactiveMove(PerceptionData perception, Random rng, Position prevPos) {
+    private static Position selectReactiveMove(PerceptionData perception, Random rng, Position prevPos, int gridWidth, int gridHeight) {
         Position current = perception.position;
         Map<Position, CellType> localMap = new HashMap<>();
         for (Cell c : perception.visibleCells) {
             localMap.put(c.getPosition(), c.getType());
         }
 
-        List<Position> candidates = current.getNeighbours4(20, 20);
+        List<Position> candidates = current.getNeighbours4(gridWidth, gridHeight);
         List<Position> safeMoves = new ArrayList<>();
 
         for (Position cand : candidates) {
@@ -355,7 +355,7 @@ public class HeadlessSimulator {
             }
 
             // Steer towards unexplored direction (fewer visible obstacles)
-            long wallNeighbours = p.getNeighbours4(20, 20).stream()
+            long wallNeighbours = p.getNeighbours4(gridWidth, gridHeight).stream()
                     .filter(n -> localMap.get(n) == CellType.WALL)
                     .count();
             score -= (wallNeighbours * 1.5);
