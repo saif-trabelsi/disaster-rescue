@@ -1,8 +1,9 @@
-Comparison,MeanA,MeanB,MeanDifference,StdDifference,CI95DiffLower,CI95DiffUpper,TStatistic,PValue,StatisticallySignificant
-Exp1_With_Comms vs Exp1_No_Comms,4.14,4.48,-0.34,1.08,-0.65,-0.03,-2.2248,0.030732,true
-Exp2_Rescuers_4 vs Exp2_Rescuers_2,4.58,3.76,0.82,1.24,0.47,1.17,4.6749,0.000023,true
-Exp2_Rescuers_3 vs Exp2_Rescuers_2,4.14,3.76,0.38,1.05,0.08,0.68,2.5648,0.013437,true
-Exp3_With_Drones vs Exp3_No_Drones,4.14,4.22,-0.08,0.78,-0.30,0.14,-0.7268,0.470780,false
-Exp4_Cautious vs Exp4_Bold,4.14,4.30,-0.16,0.65,-0.34,0.02,-1.7398,0.088166,false
-Exp5_Fire_Slow vs Exp5_Fire_Fast,6.90,4.14,2.76,1.61,2.30,3.22,12.1167,0.000000,true
-Exp6_Dynamic_Strategy vs Exp6_Fixed_Rescue,4.14,4.14,0.00,0.00,0.00,0.00,0.0000,1.000000,false
+Comparison,MeanA,MeanB,MeanDifference,StdDifference,CI95DiffLower,CI95DiffUpper,TStatistic,RawPValue,HolmAdjustedPValue,CohensD,SignificantAfterHolm
+Exp1_With_Comms vs Exp1_No_Comms,4.44,4.48,-0.04,1.28,-0.40,0.32,-0.2215,0.825647,0.825647,-0.03,false
+Exp1b_Scarcity_Comms vs Exp1b_Scarcity_NoComms,1.92,1.76,0.16,1.02,-0.13,0.45,1.1120,0.271555,0.543110,0.16,false
+Exp2_Rescuers_4 vs Exp2_Rescuers_2,5.02,3.88,1.14,1.18,0.81,1.47,6.8418,0.000000,0.000000,0.97,true
+Exp2_Rescuers_3 vs Exp2_Rescuers_2,4.44,3.88,0.56,1.31,0.19,0.93,3.0186,0.004023,0.020115,0.43,true
+Exp3_With_Drones vs Exp3_No_Drones,82.76,71.29,11.47,11.62,8.17,14.77,6.9773,0.000000,0.000000,0.99,true
+Exp4_Cautious vs Exp4_Bold,1.66,2.42,-0.76,2.32,-1.42,-0.10,-2.3191,0.024602,0.098408,-0.33,false
+Exp5_Fire_Slow vs Exp5_Fire_Fast,7.06,4.44,2.62,1.51,2.19,3.05,12.2660,0.000000,0.000000,1.73,true
+Exp6_Dynamic_Strategy vs Exp6_Fixed_Rescue,4.44,4.14,0.30,1.18,-0.04,0.64,1.7942,0.078960,0.236880,0.25,false
