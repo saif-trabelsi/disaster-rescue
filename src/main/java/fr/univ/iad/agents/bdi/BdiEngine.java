@@ -30,6 +30,15 @@ public class BdiEngine implements Serializable {
     private final int gridWidth;
     private final int gridHeight;
     private final Random random = new Random();
+    private Position frontierBias = null;
+
+    public void setFrontierBias(Position bias) {
+        this.frontierBias = bias;
+    }
+
+    public Position getFrontierBias() {
+        return frontierBias;
+    }
 
     public BdiEngine(String agentName, String policyName, int gridWidth, int gridHeight) {
         this.beliefs = new Beliefs(agentName);
@@ -265,8 +274,15 @@ public class BdiEngine implements Serializable {
             }
 
             if (bordersUnknown && !curr.equals(current) && !impassable.contains(curr)) {
-                bestFrontier = curr;
-                break;
+                if (frontierBias == null) {
+                    return curr;
+                }
+                if (bestFrontier == null || curr.manhattanDistance(frontierBias) < bestFrontier.manhattanDistance(frontierBias)) {
+                    bestFrontier = curr;
+                }
+                if (visited.size() > 40 && bestFrontier != null) {
+                    return bestFrontier;
+                }
             }
 
             for (Position next : curr.getNeighbours4(gridWidth, gridHeight)) {

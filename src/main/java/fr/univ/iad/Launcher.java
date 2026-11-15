@@ -51,6 +51,8 @@ public class Launcher {
                 config.setSeed(Long.parseLong(args[++i]));
             } else if ("--policy".equalsIgnoreCase(arg) && i + 1 < args.length) {
                 config.setReconsiderationPolicy(args[++i]);
+            } else if ("--strategy-mode".equalsIgnoreCase(arg) && i + 1 < args.length) {
+                config.setStrategyMode(args[++i]);
             } else if ("--rescuers".equalsIgnoreCase(arg) && i + 1 < args.length) {
                 config.setNumRescuers(Integer.parseInt(args[++i]));
             } else if ("--drones".equalsIgnoreCase(arg) && i + 1 < args.length) {
@@ -105,7 +107,7 @@ public class Launcher {
 
             // 4. Launch Command Center Agent
             AgentController cc = mainContainer.createNewAgent("CommandCenter", CommandCenterAgent.class.getName(),
-                    new Object[]{config.isCommunicationEnabled(), config.getGridWidth(), config.getGridHeight()});
+                    new Object[]{config.isCommunicationEnabled(), config.getGridWidth(), config.getGridHeight(), config});
             cc.start();
 
             // 5. Launch Rescuer Agents (BDI)

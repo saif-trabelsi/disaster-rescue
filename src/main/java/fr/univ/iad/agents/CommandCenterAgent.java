@@ -100,14 +100,18 @@ public class CommandCenterAgent extends Agent {
         if (args != null && args.length > 2 && args[2] instanceof Integer) {
             gridHeight = (Integer) args[2];
         }
-        if (args != null && args.length > 3 && args[3] instanceof GameConfig) {
-            GameConfig cfg = (GameConfig) args[3];
-            this.urgencyBase = cfg.getUrgencyBase();
-            this.urgencyFireWeight = cfg.getUrgencyFireWeight();
-            this.urgencyDistEpsilon = cfg.getUrgencyDistEpsilon();
-            this.maxRetries = cfg.getCnetMaxRetries();
-            this.cooldownTurns = cfg.getCnetCooldownTurns();
-            this.strategyMode = cfg.getStrategyMode();
+        if (args != null && args.length > 3) {
+            if (args[3] instanceof GameConfig) {
+                GameConfig cfg = (GameConfig) args[3];
+                this.urgencyBase = cfg.getUrgencyBase();
+                this.urgencyFireWeight = cfg.getUrgencyFireWeight();
+                this.urgencyDistEpsilon = cfg.getUrgencyDistEpsilon();
+                this.maxRetries = cfg.getCnetMaxRetries();
+                this.cooldownTurns = cfg.getCnetCooldownTurns();
+                this.strategyMode = cfg.getStrategyMode();
+            } else if (args[3] instanceof String) {
+                this.strategyMode = (String) args[3];
+            }
         }
 
         // Register in DF as "command"

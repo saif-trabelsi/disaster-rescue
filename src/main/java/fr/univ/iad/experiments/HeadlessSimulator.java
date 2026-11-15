@@ -147,6 +147,69 @@ public class HeadlessSimulator {
                     }
                 }
 
+                // 3. Cognitive Strategy Evaluation (EXPLORE vs RESCUE vs EMERGENCY)
+                String strategyMode = config.getStrategyMode() != null ? config.getStrategyMode() : "DYNAMIC";
+                fr.univ.iad.agents.CommandCenterAgent.Strategy strategy = fr.univ.iad.agents.CommandCenterAgent.Strategy.EXPLORE;
+
+                if ("FIXED_RESCUE".equalsIgnoreCase(strategyMode)) {
+                    strategy = fr.univ.iad.agents.CommandCenterAgent.Strategy.RESCUE;
+                } else {
+                    boolean emergency = false;
+                    for (Map.Entry<Integer, Position> vEntry : discoveredVictims.entrySet()) {
+                        Victim realV = world.getVictimById(vEntry.getKey());
+                        if (realV != null && !realV.isRescued() && !realV.isLostToFire()) {
+                            for (Position f : knownFires) {
+                                if (vEntry.getValue().manhattanDistance(f) <= 2) {
+                                    emergency = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (emergency) break;
+                    }
+
+                    if (emergency) {
+                        strategy = fr.univ.iad.agents.CommandCenterAgent.Strategy.EMERGENCY;
+                    } else if (!unassignedVictims.isEmpty()) {
+                        strategy = fr.univ.iad.agents.CommandCenterAgent.Strategy.RESCUE;
+                    } else {
+                        strategy = fr.univ.iad.agents.CommandCenterAgent.Strategy.EXPLORE;
+                    }
+                }
+
+                // Strategy behaviors
+                if (strategy == fr.univ.iad.agents.CommandCenterAgent.Strategy.EMERGENCY) {
+                    // Prioritize victims closest to fire at head of CFP queue
+                    unassignedVictims.sort((v1, v2) -> {
+                        Position p1 = discoveredVictims.get(v1);
+                        Position p2 = discoveredVictims.get(v2);
+                        int d1 = Integer.MAX_VALUE;
+                        int d2 = Integer.MAX_VALUE;
+                        for (Position f : knownFires) {
+                            d1 = Math.min(d1, p1.manhattanDistance(f));
+                            d2 = Math.min(d2, p2.manhattanDistance(f));
+                        }
+                        return Integer.compare(d1, d2);
+                    });
+                } else if (strategy == fr.univ.iad.agents.CommandCenterAgent.Strategy.EXPLORE) {
+                    // Scatter idle rescuers across distinct quadrants
+                    int rIdx = 0;
+                    int w = config.getGridWidth();
+                    int h = config.getGridHeight();
+                    Position[] biases = new Position[]{
+                            new Position(w / 4, h / 4),
+                            new Position(3 * w / 4, 3 * h / 4),
+                            new Position(w / 4, 3 * h / 4),
+                            new Position(3 * w / 4, h / 4)
+                    };
+                    for (BdiEngine engine : rescuers.values()) {
+                        if (engine.getBeliefs().getAssignedTaskId() == null && !engine.getBeliefs().isCarryingVictim()) {
+                            engine.setFrontierBias(biases[rIdx % biases.length]);
+                        }
+                        rIdx++;
+                    }
+                }
+
                 // Allocate tasks for available idle rescuers
                 for (int vId : unassignedVictims) {
                     Position vPos = discoveredVictims.get(vId);
@@ -169,6 +232,31 @@ public class HeadlessSimulator {
                         totalMessages++; // PROPOSE / REFUSE reply
                         if (bid.isFeasible() && (bestBid == null || bid.compareTo(bestBid) < 0)) {
                             bestBid = bid;
+                        }
+                    }
+
+                    // Emergency Preemption: if emergency victim (minFireDist <= 2) and no idle rescuer available
+                    if (bestBid == null && strategy == fr.univ.iad.agents.CommandCenterAgent.Strategy.EMERGENCY && minFireDist <= 2) {
+                        for (Map.Entry<String, BdiEngine> rEntry : rescuers.entrySet()) {
+                            BdiEngine rEng = rEntry.getValue();
+                            if (!rEng.getBeliefs().isCarryingVictim() && !rEng.getBeliefs().isDisabled() && rEng.getBeliefs().getAssignedTaskId() != null) {
+                                int currAssignedVId = rEng.getBeliefs().getAssignedVictimId();
+                                Position currAssignedPos = rEng.getBeliefs().getAssignedVictimPosition();
+                                int assignedFireDist = Integer.MAX_VALUE;
+                                if (currAssignedPos != null) {
+                                    for (Position f : knownFires) {
+                                        assignedFireDist = Math.min(assignedFireDist, currAssignedPos.manhattanDistance(f));
+                                    }
+                                }
+                                if (assignedFireDist > 2) {
+                                    // Preempt rescuer for emergency victim
+                                    victimAssignments.remove(currAssignedVId);
+                                    rEng.getBeliefs().clearAssignment();
+                                    int dist = rEng.getBeliefs().getCurrentPosition().manhattanDistance(vPos);
+                                    bestBid = new BidProposal(taskId, rEntry.getKey(), dist, dist, true);
+                                    break;
+                                }
+                            }
                         }
                     }
 
