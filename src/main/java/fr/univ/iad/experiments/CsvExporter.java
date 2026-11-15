@@ -126,11 +126,11 @@ public class CsvExporter {
         file.getParentFile().mkdirs();
 
         try (PrintWriter pw = new PrintWriter(new FileWriter(file))) {
-            pw.println("Comparison,MeanA,MeanB,MeanDifference,StdDifference,CI95DiffLower,CI95DiffUpper,TStatistic,PValue,StatisticallySignificant");
+            pw.println("Comparison,MeanA,MeanB,MeanDifference,StdDifference,CI95DiffLower,CI95DiffUpper,TStatistic,RawPValue,HolmAdjustedPValue,CohensD,SignificantAfterHolm");
             for (StatsHelper.PairedComparisonResult t : tests) {
-                pw.printf(Locale.US, "%s vs %s,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.4f,%.6f,%b%n",
+                pw.printf(Locale.US, "%s vs %s,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.4f,%.6f,%.6f,%.2f,%b%n",
                         t.configA, t.configB, t.meanA, t.meanB, t.meanDifference, t.stdDifference,
-                        t.ci95Lower, t.ci95Upper, t.tStatistic, t.pValue, t.statisticallySignificant);
+                        t.ci95Lower, t.ci95Upper, t.tStatistic, t.pValue, t.holmAdjustedPValue, t.cohensD, t.significantAfterHolm);
             }
             System.out.println("[CsvExporter] Statistical test p-values exported to: " + outputPath);
         } catch (IOException e) {

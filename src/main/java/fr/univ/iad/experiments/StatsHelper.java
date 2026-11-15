@@ -44,7 +44,10 @@ public class StatsHelper {
         public final double ci95Upper;
         public final double tStatistic;
         public final double pValue;
-        public final boolean statisticallySignificant; // p < 0.05
+        public final double cohensD;
+        public final boolean statisticallySignificant; // unadjusted p < 0.05
+        public double holmAdjustedPValue;
+        public boolean significantAfterHolm;
 
         public PairedComparisonResult(String configA, String configB,
                                       double meanA, double meanB,
@@ -61,14 +64,43 @@ public class StatsHelper {
             this.ci95Upper = ci95Upper;
             this.tStatistic = tStatistic;
             this.pValue = pValue;
+            this.cohensD = (stdDifference > 1e-9) ? (meanDifference / stdDifference) : 0.0;
             this.statisticallySignificant = pValue < 0.05;
+            this.holmAdjustedPValue = pValue;
+            this.significantAfterHolm = pValue < 0.05;
         }
 
         @Override
         public String toString() {
-            return String.format("%s vs %s: Δ=%.2f [95%% CI: %.2f, %.2f], t=%.3f, p=%.4f (%s)",
-                    configA, configB, meanDifference, ci95Lower, ci95Upper, tStatistic, pValue,
-                    statisticallySignificant ? "p < 0.05 *" : "n.s.");
+            return String.format("%s vs %s: Δ=%.2f [95%% CI: %.2f, %.2f], t=%.3f, p_raw=%.4f, p_holm=%.4f, d=%.2f (%s)",
+                    configA, configB, meanDifference, ci95Lower, ci95Upper, tStatistic, pValue, holmAdjustedPValue, cohensD,
+                    significantAfterHolm ? "p_holm < 0.05 *" : "n.s.");
+        }
+    }
+
+    /**
+     * Applies Holm-Bonferroni step-down correction to control Family-Wise Error Rate (FWER).
+     */
+    public static void applyHolmBonferroni(java.util.List<PairedComparisonResult> results, double alpha) {
+        if (results == null || results.isEmpty()) return;
+
+        // Sort results by raw p-value ascending
+        java.util.List<PairedComparisonResult> sorted = new java.util.ArrayList<>(results);
+        sorted.sort(java.util.Comparator.comparingDouble(r -> r.pValue));
+
+        int k = sorted.size();
+        double runningMax = 0.0;
+
+        for (int i = 0; i < k; i++) {
+            PairedComparisonResult r = sorted.get(i);
+            int m = k - i;
+            double adjustedP = Math.min(1.0, r.pValue * m);
+            // Enforce monotonicity
+            adjustedP = Math.max(adjustedP, runningMax);
+            runningMax = adjustedP;
+
+            r.holmAdjustedPValue = adjustedP;
+            r.significantAfterHolm = adjustedP < alpha;
         }
     }
 
