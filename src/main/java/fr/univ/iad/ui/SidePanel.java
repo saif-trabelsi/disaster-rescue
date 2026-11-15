@@ -80,46 +80,102 @@ public class SidePanel extends JPanel {
 
     public SidePanel() {
         setPreferredSize(new Dimension(460, 800));
-        setLayout(new BorderLayout());
+        setLayout(new BorderLayout(4, 4));
         setBackground(new Color(245, 247, 250));
+        setBorder(new EmptyBorder(6, 6, 6, 6));
 
-        // Use a scrollable container with collapsible titled cards
-        JPanel contentPanel = new JPanel();
-        contentPanel.setLayout(new BoxLayout(contentPanel, BoxLayout.Y_AXIS));
-        contentPanel.setBorder(new EmptyBorder(8, 8, 8, 8));
-        contentPanel.setBackground(new Color(245, 247, 250));
+        // North: Mission Status KPIs & Cognitive Strategy Badge
+        JPanel topPanel = new JPanel();
+        topPanel.setLayout(new BoxLayout(topPanel, BoxLayout.Y_AXIS));
+        topPanel.setOpaque(false);
+        topPanel.add(createMissionStatusCard());
+        topPanel.add(Box.createVerticalStrut(4));
+        topPanel.add(createStrategyHeaderCard());
+        add(topPanel, BorderLayout.NORTH);
 
-        // 1. Mission Status Card
-        contentPanel.add(createMissionStatusCard());
-        contentPanel.add(Box.createVerticalStrut(8));
+        // Center: Detail Tabs (Victims & Urgency, Team Roster, Contract Net)
+        JTabbedPane detailTabs = new JTabbedPane();
+        detailTabs.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        detailTabs.addTab("Victims & Urgency", createCombinedVictimsCard());
+        detailTabs.addTab("Team Roster", createTeamRosterCard());
+        detailTabs.addTab("Contract Net Live", createContractNetCard());
+        add(detailTabs, BorderLayout.CENTER);
 
-        // 2. Command Center Strategy Card
-        contentPanel.add(createCommandCenterCard());
-        contentPanel.add(Box.createVerticalStrut(8));
-
-        // 3. Team Roster Card
-        contentPanel.add(createTeamRosterCard());
-        contentPanel.add(Box.createVerticalStrut(8));
-
-        // 4. Victims Table Card
-        contentPanel.add(createVictimsCard());
-        contentPanel.add(Box.createVerticalStrut(8));
-
-        // 5. Contract Net Live View Card
-        contentPanel.add(createContractNetCard());
-        contentPanel.add(Box.createVerticalStrut(8));
-
-        // 6. Event Log Card
-        contentPanel.add(createEventLogCard());
-
-        JScrollPane scrollPane = new JScrollPane(contentPanel);
-        scrollPane.getVerticalScrollBar().setUnitIncrement(16);
-        scrollPane.setBorder(null);
-        add(scrollPane, BorderLayout.CENTER);
+        // South: Permanent Event Log with Filter Chips & Raw ACL Toggle
+        JPanel bottomPanel = new JPanel(new BorderLayout());
+        bottomPanel.setOpaque(false);
+        bottomPanel.setPreferredSize(new Dimension(440, 210));
+        bottomPanel.add(createEventLogCard(), BorderLayout.CENTER);
+        add(bottomPanel, BorderLayout.SOUTH);
     }
 
     public void setVictimSelectCallback(VictimSelectCallback callback) {
         this.victimSelectCallback = callback;
+    }
+
+    private JPanel createStrategyHeaderCard() {
+        JPanel card = new JPanel(new BorderLayout(6, 4));
+        card.setBorder(createCardBorder("Cognitive Strategy"));
+        card.setBackground(Color.WHITE);
+
+        strategyBadge.setOpaque(true);
+        strategyBadge.setBackground(new Color(41, 128, 185));
+        strategyBadge.setForeground(Color.WHITE);
+        strategyBadge.setFont(new Font("SansSerif", Font.BOLD, 12));
+        strategyBadge.setBorder(new EmptyBorder(3, 8, 3, 8));
+
+        strategyReasonLabel.setFont(new Font("SansSerif", Font.ITALIC, 11));
+        strategyReasonLabel.setForeground(new Color(70, 75, 85));
+
+        card.add(strategyBadge, BorderLayout.WEST);
+        card.add(strategyReasonLabel, BorderLayout.CENTER);
+        return card;
+    }
+
+    private JPanel createCombinedVictimsCard() {
+        JPanel panel = new JPanel(new GridLayout(2, 1, 4, 4));
+        panel.setOpaque(false);
+
+        // Subcard 1: Command Center Urgency Table
+        JPanel urgencyCard = new JPanel(new BorderLayout(2, 2));
+        urgencyCard.setBorder(BorderFactory.createTitledBorder(
+                BorderFactory.createLineBorder(new Color(220, 225, 235)),
+                "Command Center Urgency Queue", TitledBorder.LEFT, TitledBorder.TOP,
+                new Font("SansSerif", Font.BOLD, 10), new Color(50, 60, 75)
+        ));
+        urgencyCard.setBackground(Color.WHITE);
+        urgencyTable.setFont(new Font("SansSerif", Font.PLAIN, 10));
+        urgencyTable.setRowHeight(18);
+        JScrollPane urgScroll = new JScrollPane(urgencyTable);
+        urgScroll.setBorder(null);
+        urgencyCard.add(urgScroll, BorderLayout.CENTER);
+
+        // Subcard 2: Victims Registry Table
+        JPanel victimsCard = new JPanel(new BorderLayout(2, 2));
+        victimsCard.setBorder(BorderFactory.createTitledBorder(
+                BorderFactory.createLineBorder(new Color(220, 225, 235)),
+                "Victims Registry (Click to locate)", TitledBorder.LEFT, TitledBorder.TOP,
+                new Font("SansSerif", Font.BOLD, 10), new Color(50, 60, 75)
+        ));
+        victimsCard.setBackground(Color.WHITE);
+        victimsTable.setFont(new Font("SansSerif", Font.PLAIN, 10));
+        victimsTable.setRowHeight(18);
+        victimsTable.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting() && victimsTable.getSelectedRow() >= 0) {
+                int row = victimsTable.getSelectedRow();
+                Object idObj = victimsTableModel.getValueAt(row, 0);
+                if (idObj instanceof Integer && victimSelectCallback != null) {
+                    victimSelectCallback.onVictimSelected((Integer) idObj);
+                }
+            }
+        });
+        JScrollPane vicScroll = new JScrollPane(victimsTable);
+        vicScroll.setBorder(null);
+        victimsCard.add(vicScroll, BorderLayout.CENTER);
+
+        panel.add(urgencyCard);
+        panel.add(victimsCard);
+        return panel;
     }
 
     private JPanel createMissionStatusCard() {
@@ -181,39 +237,6 @@ public class SidePanel extends JPanel {
         return box;
     }
 
-    private JPanel createCommandCenterCard() {
-        JPanel card = new JPanel(new BorderLayout(6, 6));
-        card.setBorder(createCardBorder("Command Center (Cognitive Architecture)"));
-        card.setBackground(Color.WHITE);
-
-        // Strategy Badge & Explanation
-        JPanel stratHeader = new JPanel(new BorderLayout(6, 4));
-        stratHeader.setOpaque(false);
-
-        strategyBadge.setOpaque(true);
-        strategyBadge.setBackground(new Color(41, 128, 185));
-        strategyBadge.setForeground(Color.WHITE);
-        strategyBadge.setFont(new Font("SansSerif", Font.BOLD, 13));
-        strategyBadge.setBorder(new EmptyBorder(4, 10, 4, 10));
-
-        strategyReasonLabel.setFont(new Font("SansSerif", Font.ITALIC, 11));
-        strategyReasonLabel.setForeground(new Color(70, 75, 85));
-
-        stratHeader.add(strategyBadge, BorderLayout.WEST);
-        stratHeader.add(strategyReasonLabel, BorderLayout.CENTER);
-
-        // Urgency Queue Table
-        urgencyTable.setFont(new Font("SansSerif", Font.PLAIN, 10));
-        urgencyTable.setRowHeight(18);
-        JScrollPane scroll = new JScrollPane(urgencyTable);
-        scroll.setPreferredSize(new Dimension(420, 90));
-        scroll.setBorder(BorderFactory.createLineBorder(new Color(230, 233, 240)));
-
-        card.add(stratHeader, BorderLayout.NORTH);
-        card.add(scroll, BorderLayout.CENTER);
-        return card;
-    }
-
     private JPanel createTeamRosterCard() {
         JPanel card = new JPanel(new BorderLayout(4, 4));
         card.setBorder(createCardBorder("Team Roster (BDI Rescuers & Reactive Drones)"));
@@ -225,30 +248,6 @@ public class SidePanel extends JPanel {
         JScrollPane scroll = new JScrollPane(teamContainer);
         scroll.setPreferredSize(new Dimension(420, 130));
         scroll.setBorder(null);
-        card.add(scroll, BorderLayout.CENTER);
-        return card;
-    }
-
-    private JPanel createVictimsCard() {
-        JPanel card = new JPanel(new BorderLayout(4, 4));
-        card.setBorder(createCardBorder("Victims Registry (Click row to locate)"));
-        card.setBackground(Color.WHITE);
-
-        victimsTable.setFont(new Font("SansSerif", Font.PLAIN, 10));
-        victimsTable.setRowHeight(18);
-        victimsTable.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting() && victimsTable.getSelectedRow() >= 0) {
-                int row = victimsTable.getSelectedRow();
-                Object idObj = victimsTableModel.getValueAt(row, 0);
-                if (idObj instanceof Integer && victimSelectCallback != null) {
-                    victimSelectCallback.onVictimSelected((Integer) idObj);
-                }
-            }
-        });
-
-        JScrollPane scroll = new JScrollPane(victimsTable);
-        scroll.setPreferredSize(new Dimension(420, 95));
-        scroll.setBorder(BorderFactory.createLineBorder(new Color(230, 233, 240)));
         card.add(scroll, BorderLayout.CENTER);
         return card;
     }
