@@ -10,18 +10,23 @@ Ce guide permet à tout examinateur ou utilisateur de comprendre l'intégralité
 L'interface se divise en trois zones fondamentales :
 1. **La Barre de Contrôle Supérieure (Nord) :** Commandes de lecture (Play/Pause, Pas à pas, Vitesse, Replay temporel, Graines, Brouillard de guerre, Thème Sombre/Clair, Démo Guidée).
 2. **La Grille Dynamique 20x20 (Centre) :** Rendu Java2D à 60 FPS avec interpolation fluide des mouvements, feux animés, cendres et chemins prévisionnels A*.
-3. **Le Panneau d'Inspection Latéral (Est) :** Cartes repliables affichant les indicateurs clés (KPIs), la stratégie cognitive du Poste de Commandement, l'état BDI des Sauveteurs, le registre des victimes, le diagramme des enchères Contract Net et le journal FIPA-ACL filtrable.
+3. **Le Panneau d'Inspection Latéral Réactif (Est) :** Agencé de façon optimisée pour toutes les résolutions (1280x800, 1400x835 et 1920x1080) sans défilement vertical :
+   - **Haut (Nord) :** KPIs de mission permanents (Sauvés/Perdus, Score, % Exploré cumulé) et Badge de Stratégie Cognitive (`EXPLORE`, `RESCUE`, `EMERGENCY`).
+   - **Centre :** Onglets de détails (`JTabbedPane`) alternant entre *Victimes & Urgence* (table cliquable), *Roster Équipe* (Poste de commandement avec stratégie active, Sauveteurs BDI affichant leur cible exacte ex. *"Moving to rescue Victim #3"*, Drones) et *Contract Net Live* (dernière enchère complétée ou en cours).
+   - **Bas (Sud) :** Journal d'Événements Permanent et Messages FIPA-ACL avec puces de filtrage (Tous, Alertes, Enchères, Déplacements) et bascule vers les trames ACL brutes.
 
 ```
 +-------------------------------------------------------------------------------------------------------+
 |  [▶️ Play/Pause] [⏮️/⏭️ Pas] [Curseur Vitesse] [Graine] [Brouillard] [A* Overlay] [Démo] [❓ Guide]  |
 +-------------------------------------------------------------------+-----------------------------------+
-|                                                                   | 1. Mission KPIs (Sauvés/Perdus)   |
-|                                                                   | 2. Centre Commandement (Stratégie)|
-|                   GRILLE DE VILLE 20x20                           | 3. Sauveteurs BDI (Intentions)    |
-|             (Rendu Java2D 60 FPS & Animations)                    | 4. Drones Réactifs (Subsomption)  |
-|                                                                   | 5. Enchères Contract Net Live     |
-|                                                                   | 6. Journal des Messages FIPA-ACL  |
+|                                                                   | 1. KPIs & Stratégie Cognitive     |
+|                                                                   |    [STRATÉGIE: RESCUE / EMERGENCY]|
+|                                                                   | +-------------------------------+ |
+|                   GRILLE DE VILLE 20x20                           | | Onglets : Victimes | Roster   | |
+|             (Rendu Java2D 60 FPS & Animations)                    | |           | Contract Net Live | |
+|                                                                   | +-------------------------------+ |
+|                                                                   | 2. JOURNAL FIPA-ACL PERMANENT     |
+|                                                                   |    [Filtres] [x] ACL Brutes       |
 +-------------------------------------------------------------------+-----------------------------------+
 |  [=== Curseur Chronologique Scrubber (Replay) ===] | Statut: Tour T/Max | Sauvés X/9 | Score Z | ...  |
 |  LÉGENDE COMPACTE 2 LIGNES : H1/H2 Hôpital | Murs | Feu | Cendres | Alerte Propagation | Victimes...  |

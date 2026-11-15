@@ -132,7 +132,7 @@ graph TD
 |---|---|---|---|---|
 | **1 (Highest)** | **Fire Evasion** | Candidate cell is `FIRE` or agent in fire zone | Eliminate burning cells; maximize euclidean distance to fire | Suppresses all lower movement choices |
 | **2** | **Obstacle Avoidance** | Candidate cell is `WALL` or grid boundary | Inhibit move into obstacle | Prunes impassable moves from candidate set |
-| **3** | **Frontier Exploration** | Candidate cells have open/unexplored perimeter | Select move minimizing local congestion; apply `-6.0` penalty to previous cell | Active only if safe moves remain |
+| **3** | **Frontier Exploration** | Candidate cells have open/unexplored perimeter | Select move maximizing frontier coverage; apply `-6.0` momentum penalty to previous cell to avoid backtracking | Active only if safe moves remain |
 | **4 (Lowest)** | **Random Wander** | Multiple safe traversable cells exist | Pick random safe neighbour | Suppressed if Rule 3 selects a distinct goal |
 | **Reflex** | **Perceptual Broadcast** | Discovered victim or fire in vision radius | Send aggregated, deduplicated `INFORM` ACL message to `CommandCenter` | Independent concurrent reflexive behaviour |
 
@@ -179,9 +179,14 @@ $$U(v) = 50.0 + \frac{200.0}{\text{dist}(v, \text{nearest\_fire}) + 0.5}$$
 When fire approaches within 2 cells of a victim, urgency surges exponentially, triggering the `EMERGENCY` macro strategy.
 
 ### Strategy State Machine
-- **`EXPLORE`:** Active when no unassigned victims are known. Command Center relies on Drones and idle Rescuers to expand map coverage.
-- **`RESCUE`:** Triggered as soon as at least one discovered victim is awaiting assignment. Command Center initiates Contract Net CFPs.
-- **`EMERGENCY`:** Triggered whenever any unrescued victim has an active fire within Manhattan distance $\le 2$. Bids for threatened victims are prioritized.
+- **`EXPLORE`:** Active when no unassigned victims are known. Command Center relies on Drones and idle Rescuers to expand map coverage. Under `DYNAMIC` mode, assigns spatial quadrant biases (`frontierBias`) to idle rescuers to scatter exploration across the grid and eliminate redundant clustering.
+- **`RESCUE`:** Triggered as soon as at least one discovered victim is awaiting assignment. Command Center initiates Contract Net CFPs, ordering tasks nearest-first to minimize travel latency.
+- **`EMERGENCY`:** Triggered whenever any unrescued victim has an active fire within Manhattan distance $\le 2$. Bids for threatened victims are prioritized at the head of the CFP queue, and non-carrying rescuers engaged in low-urgency tasks can be preempted to save threatened victims before incineration.
+
+### Multi-Agent Task Allocation: Centralized Auctioneer, Decentralized Bidding
+The task allocation model is strictly **centralized auctioneer, decentralized bidding** via the FIPA Contract Net protocol:
+- **Centralized Auctioneer (`CommandCenterAgent`):** Owns the global list of discovered victims, calculates urgency scores, determines when to issue `CFP`s, and awards tasks to the lowest bidder.
+- **Decentralized Bidding (`RescuerAgent`):** Each rescuer maintains private local state (energy, disabled status, active commitment). Rescuers compute bids locally based on true A* path length and fire risk, or issue a `REFUSE` if committed (`assignedTaskId != null`), preserving agent encapsulation.
 
 ### Contract Net Sequence Diagram with Re-announcement & Cooldown
 
@@ -329,6 +334,8 @@ classDiagram
         -Beliefs beliefs
         -Intention currentIntention
         -ReconsiderationPolicy policy
+        -Position frontierBias
+        +setFrontierBias(Position)
         +step(PerceptionData) ActionPayload
         +computeBid(RescueTaskCfp) BidProposal
         +shouldReconsiderIntention() boolean
@@ -338,6 +345,7 @@ classDiagram
         -Map~Position, CellType~ exploredMap
         -Map~Integer, KnownVictim~ knownVictims
         -Strategy currentStrategy
+        -StrategyMode strategyMode
         +updateUrgencyScores()
         +initiateContractNet(KnownVictim)
         +finalizeContractNet()
@@ -348,6 +356,9 @@ classDiagram
         +std(List~Double~) double
         +ci95Margin(List~Double~) double
         +pairedTTest(List~Double~, List~Double~) PairedResult
+        +cohensD(List~Double~, List~Double~) double
+        +holmAdjustedPValue(double, int, int) double
+        +applyHolmBonferroni(List~PairedResult~, double)
     }
 
     Cell --> Position

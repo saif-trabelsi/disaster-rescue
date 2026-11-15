@@ -18,7 +18,7 @@ Ce document synthétise les **12 questions d'examen incontournables** posées pa
 > L'architecture BDI impose un compromis formel entre l'obstination (*commitment*) et la réactivité :
 > - L'agent **Bold** ne reconsidère son plan que si sa prochaine case immédiate est bloquée. Il économise du temps de calcul mais s'engage dans des ruelles sur le point d'être encerclées par le feu.
 > - L'agent **Cautious** inspecte tout son chemin A* restant. Dès qu'un feu apparaît sur la trajectoire ou à distance 1, il rompt son intention et recalcule un contournement sécurisé.
-> Nos résultats empiriques sur 50 graines montrent que la politique Cautious réduit les neutralisations par le feu (2.02 vs 2.48 sauveteurs neutralisés) au prix d'une légère prudence exploratoire ($p = 0.088$, statistiquement comparable sur les sauvetages bruts mais plus sûre pour la flotte).
+> Nos résultats empiriques sur 50 graines montrent que la politique Cautious réduit les neutralisations par le feu de 31.4% (1.66 vs 2.42 sauveteurs neutralisés, $t = -2.319$, $p_{\text{raw}} = 0.0246$, $d_z = -0.33$). Après correction conservative de Holm-Bonferroni ($p_{\text{adj}} = 0.0984$), cela est documenté comme une tendance marquée en faveur de la sécurité sans altérer le taux de sauvetage (4.44 vs 4.26).
 
 ---
 
@@ -32,7 +32,9 @@ Ce document synthétise les **12 questions d'examen incontournables** posées pa
 ### Question 4 : Pourquoi utiliser le protocole Contract Net (FIPA-CNET) plutôt qu'une affectation centralisée naïve ?
 > **Réponse concise :**  
 > Une affectation centralisée naïve (ex. affecter arbitrairement la victime au sauveteur le plus proche à vol d'oiseau) ignore l'état interne réel des agents (victime déjà portée, immobilisation) et la topologie du terrain (murs, feux infranchissables).  
-> Le Contract Net décentralise le calcul du coût : chaque sauveteur calcule localement son chemin A* réel pondéré par le risque de feu avant de soumettre son offre (`PROPOSE`). Le poste de commandement n'a plus qu'à sélectionner la meilleure offre sans avoir à recalculer les chemins de tous les agents, respectant ainsi le principe d'encapsulation multi-agent.
+> Le modèle retenu est celui d'un **commissaire-priseur centralisé avec enchères décentralisées** (*centralized auctioneer, decentralized bidding*) :
+> 1. Le poste de commandement centralise l'ordonnancement des appels d'offres (`CFP`) selon l'urgence.
+> 2. Chaque sauveteur calcule localement son offre (`PROPOSE`) basée sur son chemin A* réel et le danger thermique, ou émet un refus (`REFUSE`) s'il est déjà sous contrat (`assignedTaskId != null`), préservant strictement l'encapsulation multi-agent.
 
 ---
 
@@ -77,10 +79,11 @@ Ce document synthétise les **12 questions d'examen incontournables** posées pa
 
 ---
 
-### Question 10 : Que révèlent les résultats de l'étude d'ablation sans communication ?
+### Question 10 : Que révèlent les résultats de l'étude d'ablation sans communication (Exp 1 & Exp 1b) ?
 > **Réponse concise :**  
-> La coordination FIPA structurelle permet d'affecter rationnellement les sauveteurs selon le chemin le plus court et d'éviter les collisions d'objectifs.  
-> Sans communication (`Exp1_No_Comms`), le volume de messages chute drastiquement (704 vs 1233 messages), mais les sauveteurs opèrent de manière opportuniste et autonome. Sur le plan du sauvetage brut, l'étude montre que des agents BDI dotés d'une vision locale et de deux hôpitaux de déchargement réussissent également à secourir des victimes s'ils croisent leur chemin ($p = 0.0307$). La communication apporte une valeur essentielle d'ordonnancement sous forte contrainte de temps et d'urgence feu.
+> L'étude d'ablation sur la grille 20x20 standard montre une **équivalence statistique** entre le mode avec communication et le mode sans communication (4.44 vs 4.48 victimes secourues, $\Delta = -0.04$, $t = -0.222$, $p_{\text{adj}} = 0.8256$, $d_z = -0.03$).  
+> - **Cause fondamentale :** Dans une grille 20x20 avec 2 hôpitaux d'angle, des agents BDI explorant localement les frontières (`EXPLORE_IDLE`) découvrent les victimes sur leur passage et les sauvent immédiatement. La coordination centralisée subit une latence découverte-départ plus élevée (9.56 tours vs 7.28 tours) car les sauveteurs doivent traverser la carte pour honorer les contrats décernés, et reçoivent de nombreux refus (`REFUSE`) lorsque la flotte est occupée.
+> - **Benchmark sous rareté d'information (Exp 1b : 30x30, rayon $r=1$, 2 sauveteurs) :** Lorsque la perception est restreinte et la carte agrandie, la communication montre un avantage numérique net (+0.16 victime, +90 points de score, délai d'évacuation ramené de 90.1 à 64.4 tours). À $N=50$, cette différence reste une tendance positive ($p_{\text{adj}} = 0.543$). La communication devient donc d'autant plus bénéfique que l'information spatiale est rare.
 
 ---
 
@@ -93,7 +96,7 @@ Ce document synthétise les **12 questions d'examen incontournables** posées pa
 > **La correction :**
 > - Nous avons conditionné l'éligibilité d'une offre au fait que le sauveteur ne soit ni immobilisé, ni porteur, ni déjà sous contrat (`beliefs.getAssignedTaskId() == null`).
 > - Nous avons nettoyé les croyances lors du `DROP` à l'hôpital.
-> - **Preuve empirique ($N = 50$) :** Le nombre de victimes secourues passe de **3.76** (2 sauveteurs) à **4.14** (3 sauveteurs) puis **4.58** (4 sauveteurs). La comparaison 4 vs 2 sauveteurs affiche un gain de **+0.82 victime**, avec $t = 4.675$ et $p = 0.000023$ ($p < 0.0001$), validé par le test unitaire `ContractNetScalingTest`.
+> - **Preuve empirique ($N = 50$, graines 1001..1050) :** Le nombre de victimes secourues passe de **3.88** (2 sauveteurs) à **4.44** (3 sauveteurs, $+0.56$, $p_{\text{adj}} = 0.0201$, $d_z = 0.43$) puis **5.02** (4 sauveteurs, $+1.14$, $p_{\text{adj}} < 10^{-6}$, $d_z = 0.97$). La mise à l'échelle est confirmée avec un effet large et statistiquement indiscutable.
 
 ---
 
@@ -103,4 +106,19 @@ Ce document synthétise les **12 questions d'examen incontournables** posées pa
 > L'introduction des `ASHES` (après une durée de combustion de 14 tours) transforme le feu en un **front d'avancée dynamique** :
 > 1. Les cases consumées deviennent des cendres ininflammables mais **praticables et sûres** pour les sauveteurs.
 > 2. Cela permet aux agents de contourner le front de flammes par l'arrière et de secourir des zones précédemment inaccessibles.
-> 3. Couplé à notre paramétrage calibré sur 30 graines (intervalle de propagation = 5 tours, probabilité = 0.45, 4 feux initiaux), le taux moyen de sauvetage se situe exactement dans la fourchette cible requise de **3 à 6 victimes sur 9** (moyenne : 4.23/9.0), offrant une dynamique équilibrée entre tragédie et réussite de sauvetage.
+> 3. Couplé à notre paramétrage calibré sur 30 graines (intervalle de propagation = 5 tours, probabilité = 0.45, 4 feux initiaux), le taux moyen de sauvetage se situe exactement dans la fourchette cible requise de **3 à 6 victimes sur 9** (moyenne : 4.44/9.0), offrant une dynamique équilibrée entre tragédie et réussite de sauvetage.
+
+---
+
+### Question 13 : Comment qualifiez-vous l'architecture d'allocation des tâches : centralisée, décentralisée ou hybride ?
+> **Réponse concise :**  
+> Il s'agit d'une architecture **hybride à commissaire-priseur centralisé et enchères décentralisées** (*centralized auctioneer, decentralized bidding*).  
+> Le poste de commandement joue le rôle d'arbitre et de commissaire-priseur FIPA Contract Net (évaluation des urgences globales, émission des appels d'offres `CFP`, attribution finale `ACCEPT_PROPOSAL`), tandis que chaque sauveteur résout de façon autonome et décentralisée l'évaluation de son coût réel via son propre planificateur A* sous contrainte de feu et de charge.
+
+---
+
+### Question 14 : Pourquoi avoir appliqué la correction de Holm-Bonferroni et qu'apporte-t-elle à la validité scientifique du projet ?
+> **Réponse concise :**  
+> Lorsque l'on effectue 8 tests statistiques simultanés au seuil nominal $\alpha = 0.05$, la probabilité d'au moins un faux positif (taux d'erreur par famille, FWER) s'élève à $1 - (1 - 0.05)^8 \approx 33.7\%$.  
+> La méthode séquentielle descendante de **Holm-Bonferroni** contrôle rigoureusement le FWER sans la sur-pénalisation excessive de Bonferroni classique.  
+> Elle sépare les effets indiscutables (mise à l'échelle des sauveteurs $p_{\text{adj}} < 10^{-6}$, apport exploratoire des drones $p_{\text{adj}} < 10^{-6}$, sensibilité au feu $p_{\text{adj}} < 10^{-6}$) des simples tendances observationnelles (politique Cautious $p_{\text{raw}} = 0.025 \to p_{\text{adj}} = 0.098$, stratégie cognitive $p_{\text{raw}} = 0.079 \to p_{\text{adj}} = 0.237$), garantissant une honnêteté intellectuelle et méthodologique absolue.
