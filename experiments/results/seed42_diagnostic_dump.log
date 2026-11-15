@@ -1,0 +1,80 @@
+=== SEED 42 DETAILED EXECUTION DUMP ===
+
+--- TURN 0 ---
+Discovered victims count: 0
+Agents intentions:
+  Rescuer-1 at (0,0): intention=EXPLORE_IDLE to (0,2), assignedVictimId=-1
+  Rescuer-2 at (19,19): intention=EXPLORE_IDLE to (19,17), assignedVictimId=-1
+  Rescuer-3 at (0,0): intention=EXPLORE_IDLE to (0,2), assignedVictimId=-1
+Auctions completed this turn: []
+
+--- TURN 1 ---
+Discovered victims count: 0
+Agents intentions:
+  Rescuer-1 at (0,1): intention=EXPLORE_IDLE to (0,2), assignedVictimId=-1
+  Rescuer-2 at (19,18): intention=EXPLORE_IDLE to (19,17), assignedVictimId=-1
+  Rescuer-3 at (0,1): intention=EXPLORE_IDLE to (0,2), assignedVictimId=-1
+Auctions completed this turn: []
+
+--- TURN 2 ---
+Discovered victims count: 0
+Agents intentions:
+  Rescuer-1 at (0,2): intention=EXPLORE_IDLE to (2,1), assignedVictimId=-1
+  Rescuer-2 at (19,17): intention=EXPLORE_IDLE to (19,15), assignedVictimId=-1
+  Rescuer-3 at (0,2): intention=EXPLORE_IDLE to (2,1), assignedVictimId=-1
+Auctions completed this turn: []
+
+--- TURN 3 ---
+Discovered victims count: 0
+Agents intentions:
+  Rescuer-1 at (0,1): intention=EXPLORE_IDLE to (2,1), assignedVictimId=-1
+  Rescuer-2 at (19,16): intention=EXPLORE_IDLE to (19,15), assignedVictimId=-1
+  Rescuer-3 at (0,1): intention=EXPLORE_IDLE to (2,1), assignedVictimId=-1
+Auctions completed this turn: []
+
+--- TURN 4 ---
+Discovered victims count: 1
+  Victim #6 at (18,13): carried=false, rescued=false, lost=false, assigned=Rescuer-2
+Agents intentions:
+  Rescuer-1 at (1,1): intention=EXPLORE_IDLE to (2,1), assignedVictimId=-1
+  Rescuer-2 at (19,15): intention=RESCUE_AUTONOMOUS_VICTIM to (18,13), assignedVictimId=6
+  Rescuer-3 at (1,1): intention=EXPLORE_IDLE to (2,1), assignedVictimId=-1
+Auctions completed this turn: [TASK-6-4 -> Rescuer-2 (bid=4.0)]
+
+--- TURN 5 ---
+Discovered victims count: 3
+  Victim #1 at (18,12): carried=false, rescued=false, lost=false, assigned=Rescuer-1
+  Victim #5 at (4,3): carried=false, rescued=false, lost=false, assigned=Rescuer-3
+  Victim #6 at (18,13): carried=false, rescued=false, lost=false, assigned=Rescuer-2
+Agents intentions:
+  Rescuer-1 at (2,1): intention=RESCUE_AUTONOMOUS_VICTIM to (4,3), assignedVictimId=1
+  Rescuer-2 at (19,14): intention=RESCUE_AUTONOMOUS_VICTIM to (18,13), assignedVictimId=6
+  Rescuer-3 at (2,1): intention=RESCUE_AUTONOMOUS_VICTIM to (4,3), assignedVictimId=5
+Auctions completed this turn: [TASK-1-5 -> Rescuer-1 (bid=30.0), TASK-5-5 -> Rescuer-3 (bid=7.0)]
+
+--- TURN 13 ---
+Discovered victims count: 5
+  Victim #1 at (18,12): carried=false, rescued=false, lost=false, assigned=Rescuer-1
+  Victim #3 at (5,2): carried=true, rescued=false, lost=false, assigned=null
+  Victim #5 at (4,3): carried=true, rescued=false, lost=false, assigned=Rescuer-3
+  Victim #6 at (18,13): carried=true, rescued=false, lost=false, assigned=Rescuer-2
+  Victim #7 at (7,1): carried=false, rescued=false, lost=false, assigned=null
+Agents intentions:
+  Rescuer-1 at (5,1): intention=RETURN_TO_HOSPITAL to (0,0), assignedVictimId=1
+  Rescuer-2 at (19,17): intention=RETURN_TO_HOSPITAL to (19,19), assignedVictimId=6
+  Rescuer-3 at (4,2): intention=RETURN_TO_HOSPITAL to (0,0), assignedVictimId=5
+Auctions completed this turn: []
+
+--- TURN 35 ---
+Discovered victims count: 6
+  Victim #1 at (18,12): carried=false, rescued=true, lost=false, assigned=Rescuer-1
+  Victim #3 at (5,2): carried=false, rescued=true, lost=false, assigned=Rescuer-2
+  Victim #5 at (4,3): carried=false, rescued=true, lost=false, assigned=Rescuer-3
+  Victim #6 at (18,13): carried=false, rescued=true, lost=false, assigned=Rescuer-2
+  Victim #7 at (7,1): carried=true, rescued=false, lost=false, assigned=Rescuer-1
+  Victim #8 at (10,15): carried=false, rescued=false, lost=false, assigned=Rescuer-3
+Agents intentions:
+  Rescuer-1 at (2,0): intention=RETURN_TO_HOSPITAL to (0,0), assignedVictimId=7
+  Rescuer-2 at (19,18): intention=RESCUE_AUTONOMOUS_VICTIM to (5,2), assignedVictimId=-1
+  Rescuer-3 at (5,2): intention=RESCUE_AUTONOMOUS_VICTIM to (5,2), assignedVictimId=8
+Auctions completed this turn: []
