@@ -47,6 +47,13 @@ public class GameConfig implements Serializable, Cloneable {
     // Cognitive strategy mode: DYNAMIC (EXPLORE/RESCUE/EMERGENCY) vs FIXED_RESCUE
     private String strategyMode = "DYNAMIC";
 
+    // Agentic AI / LLM Supervisor settings
+    private String llmProvider = "OFFLINE"; // OFFLINE, OLLAMA, OPENAI_COMPATIBLE, GEMINI
+    private String llmModel = "mistral";
+    private String llmEndpointUrl = "http://localhost:11434/api/generate";
+    private String llmApiKey = null;
+    private boolean advisorEnabled = true;
+
     public GameConfig() {
         hospitalPositions.add(new Position(0, 0));
         hospitalPositions.add(new Position(19, 19));
@@ -75,6 +82,11 @@ public class GameConfig implements Serializable, Cloneable {
             if (props.containsKey("stepDelayMs")) config.setStepDelayMs(Integer.parseInt(props.getProperty("stepDelayMs")));
             if (props.containsKey("headless")) config.setHeadless(Boolean.parseBoolean(props.getProperty("headless")));
             if (props.containsKey("strategy.mode")) config.setStrategyMode(props.getProperty("strategy.mode"));
+            if (props.containsKey("llm.provider")) config.setLlmProvider(props.getProperty("llm.provider"));
+            if (props.containsKey("llm.model")) config.setLlmModel(props.getProperty("llm.model"));
+            if (props.containsKey("llm.url")) config.setLlmEndpointUrl(props.getProperty("llm.url"));
+            if (props.containsKey("llm.apiKey")) config.setLlmApiKey(props.getProperty("llm.apiKey"));
+            if (props.containsKey("advisor.enabled")) config.setAdvisorEnabled(Boolean.parseBoolean(props.getProperty("advisor.enabled")));
         } catch (Exception e) {
             System.err.println("Notice: Could not load properties file (" + path + "), using defaults: " + e.getMessage());
         }
@@ -166,4 +178,19 @@ public class GameConfig implements Serializable, Cloneable {
 
     public String getStrategyMode() { return strategyMode; }
     public void setStrategyMode(String strategyMode) { this.strategyMode = strategyMode; }
+
+    public String getLlmProvider() { return llmProvider; }
+    public void setLlmProvider(String llmProvider) { this.llmProvider = llmProvider; }
+
+    public String getLlmModel() { return llmModel; }
+    public void setLlmModel(String llmModel) { this.llmModel = llmModel; }
+
+    public String getLlmEndpointUrl() { return llmEndpointUrl; }
+    public void setLlmEndpointUrl(String llmEndpointUrl) { this.llmEndpointUrl = llmEndpointUrl; }
+
+    public String getLlmApiKey() { return llmApiKey; }
+    public void setLlmApiKey(String llmApiKey) { this.llmApiKey = llmApiKey; }
+
+    public boolean isAdvisorEnabled() { return advisorEnabled; }
+    public void setAdvisorEnabled(boolean advisorEnabled) { this.advisorEnabled = advisorEnabled; }
 }

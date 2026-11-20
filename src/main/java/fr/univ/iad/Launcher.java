@@ -4,6 +4,7 @@ import fr.univ.iad.agents.CommandCenterAgent;
 import fr.univ.iad.agents.DroneAgent;
 import fr.univ.iad.agents.EnvironmentAgent;
 import fr.univ.iad.agents.RescuerAgent;
+import fr.univ.iad.agents.TacticalAdvisorAgent;
 import fr.univ.iad.config.GameConfig;
 import fr.univ.iad.experiments.BatchRunner;
 import fr.univ.iad.ui.MainWindow;
@@ -57,6 +58,16 @@ public class Launcher {
                 config.setNumRescuers(Integer.parseInt(args[++i]));
             } else if ("--drones".equalsIgnoreCase(arg) && i + 1 < args.length) {
                 config.setNumDrones(Integer.parseInt(args[++i]));
+            } else if ("--llm-provider".equalsIgnoreCase(arg) && i + 1 < args.length) {
+                config.setLlmProvider(args[++i]);
+            } else if ("--llm-model".equalsIgnoreCase(arg) && i + 1 < args.length) {
+                config.setLlmModel(args[++i]);
+            } else if ("--llm-url".equalsIgnoreCase(arg) && i + 1 < args.length) {
+                config.setLlmEndpointUrl(args[++i]);
+            } else if ("--llm-key".equalsIgnoreCase(arg) && i + 1 < args.length) {
+                config.setLlmApiKey(args[++i]);
+            } else if ("--no-advisor".equalsIgnoreCase(arg)) {
+                config.setAdvisorEnabled(false);
             } else if ("--help".equalsIgnoreCase(arg)) {
                 printHelp();
                 return;
@@ -126,7 +137,16 @@ public class Launcher {
                 drone.start();
             }
 
-            // 7. Launch Swing GUI if not headless
+            // 7. Launch Tactical Advisor Agent (Agentic AI / LLM Supervisor)
+            if (config.isAdvisorEnabled()) {
+                AgentController advisor = mainContainer.createNewAgent("TacticalAdvisor",
+                        TacticalAdvisorAgent.class.getName(),
+                        new Object[]{config.getLlmProvider(), config.getLlmModel(), config.getLlmEndpointUrl(), config.getLlmApiKey()});
+                advisor.start();
+                System.out.println("[Launcher] TacticalAdvisorAgent (Agentic LLM Supervisor) started.");
+            }
+
+            // 8. Launch Swing GUI if not headless
             if (!config.isHeadless()) {
                 SwingUtilities.invokeLater(() -> {
                     MainWindow window = new MainWindow(config);
@@ -154,6 +174,11 @@ public class Launcher {
         System.out.println("  --policy <P>      Set BDI reconsideration policy: CAUTIOUS (default) or BOLD");
         System.out.println("  --rescuers <int>  Number of rescuers (default: 3)");
         System.out.println("  --drones <int>    Number of drones (default: 2)");
+        System.out.println("  --strategy-mode   Cognitive strategy mode: DYNAMIC (default) or FIXED_RESCUE");
+        System.out.println("  --llm-provider    LLM Supervisor: OFFLINE (default), OLLAMA, OPENAI, or GEMINI");
+        System.out.println("  --llm-model <M>   LLM model name (default: mistral / llama3)");
+        System.out.println("  --llm-url <url>   Ollama/API endpoint URL");
+        System.out.println("  --no-advisor      Disable TacticalAdvisorAgent");
         System.out.println("  --help            Show this help message");
     }
 }

@@ -1,6 +1,11 @@
 package fr.univ.iad.ui;
 
+import fr.univ.iad.agentic.LlmAgenticEngine;
+import fr.univ.iad.agentic.TacticalAdvicePayload;
+import fr.univ.iad.agentic.TacticalAdviceRequest;
+import fr.univ.iad.agents.CommandCenterAgent;
 import fr.univ.iad.agents.CommandCenterAgent.Strategy;
+import fr.univ.iad.agents.TacticalAdvisorAgent;
 import fr.univ.iad.comm.SimulationEvent;
 import fr.univ.iad.core.SimulationSnapshot;
 import fr.univ.iad.core.SimulationSnapshot.AgentSnapshot;
@@ -72,6 +77,14 @@ public class SidePanel extends JPanel {
     private String currentFilter = "ALL";
     private boolean rawAclEnabled = false;
 
+    // Card 7: Tactical AI Advisor (Agentic Supervisor)
+    private final JLabel advisorStatusBadge = new JLabel("OFFLINE (Agentic Engine)", SwingConstants.CENTER);
+    private final JLabel advisorLatencyLabel = new JLabel("Prêt");
+    private final JTextArea advisorBriefingArea = new JTextArea(3, 25);
+    private final JTextArea advisorCotArea = new JTextArea(8, 25);
+    private final JButton consultAdvisorBtn = new JButton("⚡ Consulter le Conseiller IA (Audit Tactique)");
+    private SimulationSnapshot lastSnapshot = null;
+
     // Callback when user clicks a victim in the tables
     public interface VictimSelectCallback {
         void onVictimSelected(int victimId);
@@ -99,6 +112,7 @@ public class SidePanel extends JPanel {
         detailTabs.addTab("Victims & Urgency", createCombinedVictimsCard());
         detailTabs.addTab("Team Roster", createTeamRosterCard());
         detailTabs.addTab("Contract Net Live", createContractNetCard());
+        detailTabs.addTab("🤖 Conseiller IA", createAdvisorCard());
         add(detailTabs, BorderLayout.CENTER);
 
         // South: Permanent Event Log with Filter Chips & Raw ACL Toggle
@@ -320,6 +334,7 @@ public class SidePanel extends JPanel {
 
     public void updateSnapshot(SimulationSnapshot snapshot) {
         if (snapshot == null) return;
+        this.lastSnapshot = snapshot;
 
         // 1. Mission Status KPIs
         rescuedNum.setText(String.valueOf(snapshot.victimsRescued));
@@ -420,7 +435,124 @@ public class SidePanel extends JPanel {
     public void addSimulationEvent(SimulationEvent event) {
         if (event == null) return;
         allEvents.add(event);
+        if (event.getType() == SimulationEvent.EventType.TACTICAL_ADVICE_ISSUED && event.getPayload() instanceof TacticalAdvicePayload) {
+            displayTacticalAdvice((TacticalAdvicePayload) event.getPayload());
+        }
         applyEventFilter();
+    }
+
+    private JPanel createAdvisorCard() {
+        JPanel panel = new JPanel(new BorderLayout(4, 4));
+        panel.setOpaque(false);
+        panel.setBorder(new EmptyBorder(4, 4, 4, 4));
+
+        // Top: Status badge & Latency
+        JPanel topHeader = new JPanel(new BorderLayout(4, 2));
+        topHeader.setOpaque(false);
+        advisorStatusBadge.setOpaque(true);
+        advisorStatusBadge.setBackground(new Color(39, 174, 96));
+        advisorStatusBadge.setForeground(Color.WHITE);
+        advisorStatusBadge.setFont(new Font("SansSerif", Font.BOLD, 10));
+        advisorStatusBadge.setBorder(new EmptyBorder(2, 6, 2, 6));
+
+        advisorLatencyLabel.setFont(new Font("SansSerif", Font.ITALIC, 10));
+        advisorLatencyLabel.setForeground(new Color(100, 105, 115));
+
+        topHeader.add(advisorStatusBadge, BorderLayout.WEST);
+        topHeader.add(advisorLatencyLabel, BorderLayout.EAST);
+
+        // Center: Briefing card + Chain-of-Thought
+        JPanel centerPanel = new JPanel(new BorderLayout(4, 4));
+        centerPanel.setOpaque(false);
+
+        advisorBriefingArea.setEditable(false);
+        advisorBriefingArea.setLineWrap(true);
+        advisorBriefingArea.setWrapStyleWord(true);
+        advisorBriefingArea.setFont(new Font("SansSerif", Font.BOLD, 10));
+        advisorBriefingArea.setBackground(new Color(254, 249, 231));
+        advisorBriefingArea.setForeground(new Color(125, 102, 8));
+        advisorBriefingArea.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(241, 196, 15), 1),
+                new EmptyBorder(4, 6, 4, 6)
+        ));
+        advisorBriefingArea.setText("Superviseur Agentique en veille.\nCliquez ci-dessous pour déclencher un audit tactique.");
+
+        advisorCotArea.setEditable(false);
+        advisorCotArea.setFont(new Font("Monospaced", Font.PLAIN, 10));
+        advisorCotArea.setBackground(new Color(30, 30, 30));
+        advisorCotArea.setForeground(new Color(78, 201, 176));
+        JScrollPane cotScroll = new JScrollPane(advisorCotArea);
+        cotScroll.setBorder(BorderFactory.createTitledBorder(
+                BorderFactory.createLineBorder(new Color(180, 185, 195)),
+                "Chain-of-Thought & Outils Appelés",
+                TitledBorder.LEFT, TitledBorder.TOP,
+                new Font("SansSerif", Font.BOLD, 10),
+                new Color(60, 65, 75)
+        ));
+
+        centerPanel.add(advisorBriefingArea, BorderLayout.NORTH);
+        centerPanel.add(cotScroll, BorderLayout.CENTER);
+
+        // Bottom: Interactive Button
+        consultAdvisorBtn.setFont(new Font("SansSerif", Font.BOLD, 11));
+        consultAdvisorBtn.setBackground(new Color(52, 73, 94));
+        consultAdvisorBtn.setForeground(Color.WHITE);
+        consultAdvisorBtn.setFocusPainted(false);
+        consultAdvisorBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        consultAdvisorBtn.addActionListener(e -> triggerAdvisorAudit());
+
+        panel.add(topHeader, BorderLayout.NORTH);
+        panel.add(centerPanel, BorderLayout.CENTER);
+        panel.add(consultAdvisorBtn, BorderLayout.SOUTH);
+        return panel;
+    }
+
+    public void triggerAdvisorAudit() {
+        consultAdvisorBtn.setEnabled(false);
+        consultAdvisorBtn.setText("⏳ Analyse en cours...");
+        SwingWorker<TacticalAdvicePayload, Void> worker = new SwingWorker<>() {
+            @Override
+            protected TacticalAdvicePayload doInBackground() {
+                TacticalAdviceRequest req = null;
+                if (lastSnapshot != null) {
+                    req = TacticalAdviceRequest.fromSnapshot(lastSnapshot);
+                } else if (CommandCenterAgent.getInstance() != null) {
+                    req = CommandCenterAgent.getInstance().buildAdviceRequest();
+                }
+                if (req == null) return null;
+
+                TacticalAdvisorAgent advisor = TacticalAdvisorAgent.getInstance();
+                if (advisor != null) {
+                    return advisor.consult(req);
+                } else {
+                    return LlmAgenticEngine.createOffline().analyze(req);
+                }
+            }
+
+            @Override
+            protected void done() {
+                consultAdvisorBtn.setEnabled(true);
+                consultAdvisorBtn.setText("⚡ Consulter le Conseiller IA (Audit Tactique)");
+                try {
+                    TacticalAdvicePayload res = get();
+                    if (res != null) {
+                        displayTacticalAdvice(res);
+                    }
+                } catch (Exception ex) {
+                    // Ignore
+                }
+            }
+        };
+        worker.execute();
+    }
+
+    public void displayTacticalAdvice(TacticalAdvicePayload advice) {
+        if (advice == null) return;
+        advisorStatusBadge.setText(advice.getProvider());
+        advisorLatencyLabel.setText(advice.getLatencyMs() + " ms | " + advice.getToolsInvoked().size() + " outils");
+        advisorBriefingArea.setText(advice.getNaturalLanguageBriefing());
+        advisorCotArea.setText(advice.getChainOfThought());
+        advisorCotArea.setCaretPosition(0);
     }
 
     private void applyEventFilter() {

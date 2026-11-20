@@ -122,3 +122,13 @@ Ce document synthétise les **12 questions d'examen incontournables** posées pa
 > Lorsque l'on effectue 8 tests statistiques simultanés au seuil nominal $\alpha = 0.05$, la probabilité d'au moins un faux positif (taux d'erreur par famille, FWER) s'élève à $1 - (1 - 0.05)^8 \approx 33.7\%$.  
 > La méthode séquentielle descendante de **Holm-Bonferroni** contrôle rigoureusement le FWER sans la sur-pénalisation excessive de Bonferroni classique.  
 > Elle sépare les effets indiscutables (mise à l'échelle des sauveteurs $p_{\text{adj}} < 10^{-6}$, apport exploratoire des drones $p_{\text{adj}} < 10^{-6}$, sensibilité au feu $p_{\text{adj}} < 10^{-6}$) des simples tendances observationnelles (politique Cautious $p_{\text{raw}} = 0.025 \to p_{\text{adj}} = 0.098$, stratégie cognitive $p_{\text{raw}} = 0.079 \to p_{\text{adj}} = 0.237$), garantissant une honnêteté intellectuelle et méthodologique absolue.
+
+---
+
+### Question 15 : Comment avez-vous intégré les LLMs et l'Agentic AI dans JADE et quel est l'apport concret de cette intégration ?
+> **Réponse concise :**  
+> Nous avons conçu une **architecture hybride d'agents** distinguant deux niveaux d'abstraction :
+> 1. **Niveau opérationnel / Micro-exécution (JADE pur) :** Les drones réactifs et les sauveteurs BDI résolvent les déplacements, l'évitement d'obstacles et le chemin A* en moins d'une milliseconde avec un déterminisme mathématique strict.
+> 2. **Niveau cognitif supérieur / Superviseur Agentique (`TacticalAdvisorAgent`) :** Un agent JADE enregistré auprès du Directory Facilitator communique par messages `FIPA-ACL REQUEST`/`INFORM` avec le poste de commandement. Il intègre un moteur agentique (`LlmAgenticEngine`) doté d'une chaîne de pensée (*Chain-of-Thought*) et de cinq outils autonomes (*Tool Calling* : calcul du front de flammes, détection des victimes en péril thermique, audit de disponibilité de la flotte).
+> 
+> **L'apport fondamental :** Le LLM n'est pas utilisé là où il est mauvais (calcul de coordonnées ou boucles à 60 FPS), mais là où il excelle : **l'arbitrage tactique de crise et la synthèse en langage naturel**. De plus, le système supporte une triple exécution (moteur déterministe hors-ligne pour la soutenance sans Wi-Fi, serveur local Ollama libre, ou API distante avec repli automatique en cas de panne réseau).

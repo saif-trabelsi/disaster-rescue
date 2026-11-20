@@ -12,7 +12,11 @@ L'interface se divise en trois zones fondamentales :
 2. **La Grille Dynamique 20x20 (Centre) :** Rendu Java2D à 60 FPS avec interpolation fluide des mouvements, feux animés, cendres et chemins prévisionnels A*.
 3. **Le Panneau d'Inspection Latéral Réactif (Est) :** Agencé de façon optimisée pour toutes les résolutions (1280x800, 1400x835 et 1920x1080) sans défilement vertical :
    - **Haut (Nord) :** KPIs de mission permanents (Sauvés/Perdus, Score, % Exploré cumulé) et Badge de Stratégie Cognitive (`EXPLORE`, `RESCUE`, `EMERGENCY`).
-   - **Centre :** Onglets de détails (`JTabbedPane`) alternant entre *Victimes & Urgence* (table cliquable), *Roster Équipe* (Poste de commandement avec stratégie active, Sauveteurs BDI affichant leur cible exacte ex. *"Moving to rescue Victim #3"*, Drones) et *Contract Net Live* (dernière enchère complétée ou en cours).
+   - **Centre :** Onglets de détails (`JTabbedPane`) alternant entre :
+     1. *Victimes & Urgence* (table dynamique cliquable avec distance feu et priorité),
+     2. *Roster Équipe* (Poste de commandement avec stratégie active, Sauveteurs BDI affichant leur tâche exacte ex. *"Moving to rescue Victim #3"*, Drones),
+     3. *Contract Net Live* (dernière enchère complétée ou en cours avec offres des sauveteurs),
+     4. *🤖 Conseiller IA (Agentic Copilot)* (superviseur agentique affichant le Chain-of-Thought, les outils appelés et un bouton d'audit interactif).
    - **Bas (Sud) :** Journal d'Événements Permanent et Messages FIPA-ACL avec puces de filtrage (Tous, Alertes, Enchères, Déplacements) et bascule vers les trames ACL brutes.
 
 ```
@@ -83,6 +87,12 @@ Dans la carte 5 ("Contract Net Live Auction") :
 ### C. La Reconsidération d'Intention BDI (Cautious vs Bold)
 - En mode **Cautious**, si le feu se propage sur ou à proximité immédiate de la trajectoire prévue d'un sauveteur, vous verrez sa ligne en pointillés **se recalculer instantanément** pour contourner le brasier.
 - En mode **Bold**, le sauveteur ne dévie que si la case immédiatement devant lui est devenue physiquement bloquée.
+
+### D. Le Conseiller IA et Superviseur Agentique en Direct
+Dans le 4ème onglet (« 🤖 Conseiller IA ») :
+1. **Compte-Rendu Opérationnel en Langage Naturel :** Synthétise en temps réel la gravité de la crise (ex: alertes feux, victimes sous menace thermique, recommandations d'action).
+2. **Raisonnement Agentique & Outils Appelés (Chain-of-Thought) :** Visualiseur console affichant en vert émeraude le cheminement de pensée étape par étape et les appels d'outils autonomes (`tool_get_threatened_victims()`, `tool_analyze_fire_front()`, `tool_evaluate_rescuers()`, `tool_recommend_strategy()`).
+3. **Bouton d'Audit Interactif (« ⚡ Consulter le Conseiller IA ») :** À tout moment (en cours de jeu ou en pause), cliquez sur ce bouton pour déclencher une consultation agentique en direct sur l'état instantané de la ville !
 
 ---
 

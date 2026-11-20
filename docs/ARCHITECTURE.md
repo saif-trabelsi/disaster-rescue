@@ -227,10 +227,78 @@ sequenceDiagram
 
 ---
 
-## 6. Comprehensive Class Architecture
+## 6. Agentic AI & LLM Supervisor Architecture (`TacticalAdvisorAgent`)
+
+The project implements a **Hybrid Agentic Architecture** separating **high-level macro-cognition** (strategic crisis triage, tool use, natural language synthesis) from **low-level micro-execution** (deterministic A* pathfinding, reactive obstacle avoidance, millisecond-latency FIPA-ACL negotiation).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant CC as CommandCenterAgent (JADE)
+    participant TA as TacticalAdvisorAgent (Agentic Supervisor)
+    participant LLM as LlmAgenticEngine (CoT + Tools)
+
+    Note over CC: Phase transition (EMERGENCY) or periodic audit
+    CC->>TA: FIPA-ACL REQUEST (Ontology: DISASTER-TACTICAL-ADVICE, TacticalAdviceRequest)
+    Note over TA: Parse crisis state (Victims, Fires, Rescuers)
+    TA->>LLM: analyze(request)
+
+    rect rgb(240, 248, 255)
+        Note over LLM: Agentic Reasoning Cycle (Chain-of-Thought)
+        LLM->>LLM: Tool 1: tool_get_threatened_victims()
+        LLM->>LLM: Tool 2: tool_analyze_fire_front()
+        LLM->>LLM: Tool 3: tool_evaluate_rescuers()
+        LLM->>LLM: Tool 4: tool_recommend_strategy(EMERGENCY)
+        LLM->>LLM: Synthesis: tool_generate_crisis_briefing()
+    end
+
+    LLM-->>TA: TacticalAdvicePayload (CoT, Tools, Strategy, Briefing, Latency)
+    TA->>CC: FIPA-ACL INFORM (TacticalAdvicePayload)
+    TA->>CC: Broadcast TACTICAL_ADVICE_ISSUED to SimulationEventManager (Swing GUI)
+    Note over CC: Prioritizes threatened rescues based on advisor recommendations
+```
+
+### Autonomous Tool Calling Specifications
+
+The Agentic AI supervisor is equipped with five autonomous tools that directly inspect the JADE environment:
+1. `tool_get_threatened_victims()`: Identifies unrescued survivors with fire distance $d \le 2$ or explicit threat badges.
+2. `tool_analyze_fire_front()`: Calculates the thermal wavefront centroid and expansion vector (e.g. "Sud-Ouest (14 cellules en combustion)").
+3. `tool_evaluate_rescuers()`: Audits fleet availability (`IDLE`, `BUSY`, `DISABLED`).
+4. `tool_recommend_strategy(mode)`: Directs macro-strategy adaptation (`EXPLORE`, `RESCUE`, `EMERGENCY`).
+5. `tool_generate_crisis_briefing()`: Produces structured natural language operational situation reports.
+
+---
+
+## 7. Comprehensive Class Architecture
 
 ```mermaid
 classDiagram
+    class TacticalAdvisorAgent {
+        -LlmAgenticEngine engine
+        +consult(TacticalAdviceRequest) TacticalAdvicePayload
+    }
+
+    class LlmAgenticEngine {
+        -Provider provider
+        -String modelName
+        +analyze(TacticalAdviceRequest) TacticalAdvicePayload
+    }
+
+    class TacticalAdviceRequest {
+        -int turn
+        -List~VictimSummary~ victims
+        -List~Position~ firePositions
+        +fromSnapshot(SimulationSnapshot) TacticalAdviceRequest
+    }
+
+    class TacticalAdvicePayload {
+        -String provider
+        -String chainOfThought
+        -List~String~ toolsInvoked
+        -String recommendedStrategy
+        -String naturalLanguageBriefing
+        -long latencyMs
+    }
     class Position {
         -int x
         -int y
@@ -371,4 +439,9 @@ classDiagram
     EnvironmentAgent --> ReplayBuffer
     RescuerAgent --> BdiEngine
     BdiEngine --> Position
+    TacticalAdvisorAgent --> LlmAgenticEngine
+    TacticalAdvisorAgent ..> TacticalAdvicePayload
+    TacticalAdvisorAgent ..> TacticalAdviceRequest
+    CommandCenterAgent ..> TacticalAdviceRequest
+    CommandCenterAgent ..> TacticalAdvicePayload
 ```

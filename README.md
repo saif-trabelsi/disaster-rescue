@@ -9,23 +9,25 @@
 
 **Disaster Rescue** is an end-to-end multi-agent search-and-rescue simulation developed for a post-earthquake urban scenario. The city grid (20x20) is subject to dynamic spreading fires, blocked roads (rubble), and hidden victims. Under partial observability, autonomous agents must explore the terrain, report observations, coordinate rescue missions, and evacuate victims to hospitals before time expires.
 
-The project demonstrates, implements, and empirically benchmarks four foundational agent architectures:
+The project demonstrates, implements, and empirically benchmarks five foundational agent architectures:
 1. **Referee Architecture (`EnvironmentAgent`):** Owns ground truth, drives deterministic turn synchronization over asynchronous JADE messaging, resolves actions in fixed order, spreads fire with ash burn-out mechanics, and broadcasts thread-safe immutable `SimulationSnapshot` instances to the GUI and event bus.
 2. **Reactive Architecture (`DroneAgent` x2):** Subsumption-style condition-action rule table (`Avoid Fire > Avoid Obstacles > Explore Frontiers with Momentum > Random Wander`). No memory or path planning; aggregates and deduplicates immediate perception alerts.
 3. **BDI Architecture (`RescuerAgent` x3):** Explicit Belief-Desire-Intention reasoning engine (`Beliefs`, `Desires`, `Intentions`, `BdiEngine`). Deliberation cycle with configurable reconsideration policy (`CAUTIOUS` vs `BOLD`), danger-aware A* path planning (never plans through fire, replans on fire threat), frontier exploration when idle, and Contract Net bidding with busy-state enforcement.
 4. **Cognitive Architecture (`CommandCenterAgent` x1):** World model with persistent memory and fire decay, dynamic victim urgency estimation ($U(v) = 50 + \frac{200}{d_{\text{fire}} + 0.5}$), situation-driven strategy selector (`EXPLORE`, `RESCUE`, `EMERGENCY`), and Contract Net initiator with retry limits and cooldown. Under `EMERGENCY`, prioritizes threatened victims and preempts non-threatened tasks; under `EXPLORE`, biases idle rescuers across quadrants.
-5. **FIPA Multi-Agent Coordination:** FIPA-ACL messaging, Directory Facilitator (Yellow Pages: `drone`, `rescuer`, `command`), and FIPA Contract Net task allocation ("centralized auctioneer, decentralized bidding") with communication ablation toggle.
+5. **Agentic AI & LLM Supervisor Architecture (`TacticalAdvisorAgent` x1):** High-level cognitive supervisory agent integrated directly into JADE via FIPA-ACL `REQUEST`/`INFORM` (`DISASTER-TACTICAL-ADVICE`). Employs autonomous **Chain-of-Thought (CoT)** reasoning and **Tool Calling** (`tool_get_threatened_victims`, `tool_analyze_fire_front`, `tool_evaluate_rescuers`, `tool_recommend_strategy`, `tool_generate_crisis_briefing`). Provides triple provider support: 100% deterministic offline engine, local **Ollama** (`mistral` / `llama3`), and remote OpenAI/Gemini REST endpoints with graceful offline fallback.
+6. **FIPA Multi-Agent Coordination:** FIPA-ACL messaging, Directory Facilitator (Yellow Pages: `drone`, `rescuer`, `command`, `tactical-advisor`), and FIPA Contract Net task allocation ("centralized auctioneer, decentralized bidding") with communication ablation toggle.
 
 ---
 
 ## 2. Key Features & Highlights
 
-- **Dynamic Fire Wavefront Model:** Fire spreads probabilistically (`fireSpreadInterval = 5`, `fireSpreadProb = 0.45`) and burns out into traversable, non-reigniting `ASHES` after 14 turns. Fire moves as a wave rather than an irreversible flood, enabling dynamic rescues across 30–50 seeds (averaging 4.14 / 9.0 victims rescued).
+- **Hybrid Agentic AI Supervision:** Real-time tactical crisis briefings, autonomous tool calls, and strategic advice via JADE-compliant FIPA-ACL messaging. Works 100% offline or with local LLMs (Ollama) with automatic fallback.
+- **Dynamic Fire Wavefront Model:** Fire spreads probabilistically (`fireSpreadInterval = 5`, `fireSpreadProb = 0.45`) and burns out into traversable, non-reigniting `ASHES` after 14 turns. Fire moves as a wave rather than an irreversible flood, enabling dynamic rescues across 30–50 seeds (averaging 4.44 / 9.0 victims rescued).
 - **Threatened Victims & Safe Reachability:** Victims adjacent to fire receive a threatened status (`!`) in perception and GUI. Terrain generation guarantees BFS reachability between hospitals and victims, with zero victims placed adjacent to initial fires.
-- **Contract Net Scaling & Task Lifecycle:** Rescuers strictly reject bids when committed (`assignedTaskId != null`), re-announce failed missions with cool-down, and clear delivered victims on hospital drop-off. Rescuer scaling (2 vs 3 vs 4) yields a statistically verified performance increase ($p = 0.000023$).
+- **Contract Net Scaling & Task Lifecycle:** Rescuers strictly reject bids when committed (`assignedTaskId != null`), re-announce failed missions with cool-down, and clear delivered victims on hospital drop-off. Rescuer scaling (2 vs 3 vs 4) yields a statistically verified performance increase ($p_{\text{adj}} < 10^{-6}$).
 - **Redesigned Modern Swing GUI:**
   - **Thread-Safe Architecture:** Decoupled simulation loop publishing immutable `SimulationSnapshot` instances; zero JADE thread locking.
-  - **Responsive Layout:** Structured into NORTH (Key KPIs & Strategy Badge), CENTER (`JTabbedPane` detail views for Victims & Urgency, Team Roster, and Contract Net Live View), and SOUTH (Permanent Filterable Event Log with raw ACL toggle). Fully visible without scrolling at standard 1280x800, 1400x835, and 1920x1080 resolutions.
+  - **Responsive Layout:** Structured into NORTH (Key KPIs & Strategy Badge), CENTER (`JTabbedPane` detail views for *Victims & Urgency*, *Team Roster*, *Contract Net Live View*, and *🤖 Conseiller IA* with on-demand audit button), and SOUTH (Permanent Filterable Event Log with raw ACL toggle). Fully visible without scrolling at standard 1280x800, 1400x835, and 1920x1080 resolutions.
   - **Timeline Scrubber & Replay:** Jump to any historical turn with event markers (Victim Rescued, Lost, Disabled).
   - **Color-Blind Accessible Symbology:** Shape-coded entities (Square/Cross for Hospitals, Triangle for Drones, Circle for Rescuers, Diamond for Victims), crosshatch warning zones, and distinct textures for Fire and Ashes.
   - **3 Tabs:** Live Mission Grid, Live Metrics (real-time JFreeChart), and Batch Experiments background runner.
@@ -137,6 +139,10 @@ java -jar target/disaster-rescue-1.0.0.jar --headless --seed 42 --policy CAUTIOU
 | `--no-comm` | None | Disables inter-agent communication (Ablation mode) | Enabled |
 | `--policy` | `CAUTIOUS` \| `BOLD` | Rescuer BDI intention reconsideration policy | `CAUTIOUS` |
 | `--strategy-mode` | `DYNAMIC` \| `FIXED_RESCUE` | Cognitive strategy selection mode | `DYNAMIC` |
+| `--llm-provider` | `OFFLINE` \| `OLLAMA` \| `OPENAI` \| `GEMINI` | Tactical Advisor LLM Provider | `OFFLINE` |
+| `--llm-model` | `<string>` | LLM model name (e.g. `mistral`, `llama3`) | `mistral` |
+| `--llm-url` | `<url>` | Custom Ollama/API endpoint | `http://localhost:11434/api/generate` |
+| `--no-advisor` | None | Disables TacticalAdvisorAgent | Enabled |
 | `--rescuers` | `<int>` | Number of rescuer agents | `3` |
 | `--drones` | `<int>` | Number of drone agents | `2` |
 | `--help` | None | Prints CLI parameter manual | - |

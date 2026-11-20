@@ -11,11 +11,13 @@ public final class MessageTypes {
     public static final String SERVICE_RESCUER = "rescuer";
     public static final String SERVICE_COMMAND = "command";
     public static final String SERVICE_ENVIRONMENT = "environment";
+    public static final String SERVICE_ADVISOR = "tactical-advisor";
 
     // Ontologies
     public static final String ONTOLOGY_SYNC = "DISASTER-SYNC";
     public static final String ONTOLOGY_REPORT = "DISASTER-REPORT";
     public static final String ONTOLOGY_CNET = "DISASTER-CONTRACT-NET";
+    public static final String ONTOLOGY_ADVICE = "DISASTER-TACTICAL-ADVICE";
 
     // Protocols
     public static final String PROTOCOL_TURN_SYNC = "turn-sync-v1";

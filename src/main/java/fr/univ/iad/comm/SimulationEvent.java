@@ -18,6 +18,7 @@ public class SimulationEvent implements Serializable {
         FIRE_SPREAD,
         AGENT_DISABLED,
         STRATEGY_CHANGED,
+        TACTICAL_ADVICE_ISSUED,
         GAME_OVER
     }
 

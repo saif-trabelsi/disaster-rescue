@@ -56,18 +56,20 @@ Théorisée par Michael Bratman pour la philosophie de l'action pratique et form
 ### 2.3 L'Architecture Cognitive et Modèle Mental Global
 L'agent cognitif central (`CommandCenterAgent`) transcende les limites de la perception locale en maintenant une ontologie globale du sinistre. Il agrège les alertes individuelles dédupliquées, pondère l'urgence des victimes selon le gradient de proximité du feu et opère en tant qu'initiateur du protocole FIPA Contract Net.
 
-### 2.4 Justification de JADE face aux approches LLM (LangChain / LangGraph)
-Dans le contexte de l'essor récent des agents à base de modèles de langage (LLM), une analyse comparative s'impose :
+### 2.4 L'Architecture Hybride d'Agents : Synergie JADE et Agentic AI (LLMs)
+Dans le contexte de l'essor récent des agents à base de modèles de langage (LLM), une question fondamentale se pose : comment marier la rigueur formelle des systèmes multi-agents distribués (JADE) avec les capacités d'abstraction et d'analyse des modèles de langage ?
 
-| Dimension | Plateforme JADE (Approche retenue) | Agents LLM (LangChain / LangGraph) |
-|---|---|---|
-| **Conformité FIPA** | Standard international IEEE/FIPA (ACL, DF, Protocoles formels). | Protocoles ad-hoc non standardisés (JSON / texte libre). |
-| **Déterminisme** | 100% reproductible à graine fixée (condition de validation scientifique). | Stochastique et non déterministe (température, variabilité d'inférence). |
-| **Latence & Débit** | < 1 ms par tour de décision multi-agent (200 tours résolus en 50 ms). | 500 ms à 3 s d'inférence par agent par tour (inutilisable en temps réel). |
-| **Fiabilité spatiale** | Chemins A* mathématiquement optimaux et garantis sans collisions. | Risque d'hallucinations spatiales et de violations des règles de déplacement. |
-| **Coût & Autonomie** | 100% autonome, compilation locale hors-ligne, zéro dépendance API. | Dépendance réseau externe, coûts d'API récurrents et limites de quota. |
+| Dimension | JADE Classique (Micro-Exécution) | Agents LLM Purs (LangChain / LangGraph) | Architecture Hybride JADE + Agentic AI (Notre Approche) |
+|---|---|---|---|
+| **Conformité FIPA** | Standard IEEE/FIPA (ACL, DF). | Protocoles JSON ad-hoc non standardisés. | **Conformité FIPA totale :** le superviseur LLM dialogue en FIPA-ACL. |
+| **Déterminisme** | 100% reproductible à graine fixée. | Stochastique, non reproductible. | **Garantie scientifique :** micro-navigation déterministe + macro-audit. |
+| **Latence & Débit** | < 1 ms par tour de décision. | 500 ms à 3 s d'inférence par tour. | **Zéro latence :** calculs physiques locaux + audit LLM asynchrone. |
+| **Fiabilité spatiale** | Chemins A* mathématiquement optimaux. | Hallucinations spatiales et collisions. | **Sécurité absolue :** A* pour la marche + LLM pour la stratégie de crise. |
+| **Appel d'Outils (Tools)** | Absent. | Natif (Function Calling). | **Agentic Tool Calling :** 5 outils métier pour inspecter le monde JADE. |
 
-Pour un problème de prise de décision spatio-temporelle en boucle fermée sous contraintes strictes, JADE offre une rigueur formelle, une performance et une auditabilité inégalables.
+Notre projet adopte ainsi une **architecture hybride novatrice** :
+1. Les agents opérationnels (`DroneAgent`, `RescuerAgent`) opèrent sous JADE avec une réactivité instantanée et une garantie de survie sans collision.
+2. Un agent superviseur cognitif (`TacticalAdvisorAgent`) dialogue en standard FIPA avec le poste de commandement pour délivrer des analyses de crise stratégiques, activer des outils autonomes et produire des synthèses en langage naturel.
 
 ---
 
@@ -127,6 +129,21 @@ Pour garantir la fluidité de l'interface graphique Swing et l'absence totale de
 - L'arbitre instancie à chaque tour un objet `SimulationSnapshot` totalement immuable (grille, agents, victimes, indicateurs KPI, enchères Contract Net, journal d'événements).
 - Ce snapshot est transmis au composant `ReplayBuffer` et injecté dans la boucle d'événements Swing via `SwingUtilities.invokeLater`.
 - L'IHM peut ainsi être mise en pause, rejouée pas à pas vers l'arrière via une réglette temporelle (*timeline scrubber*), sans jamais suspendre ni bloquer les threads agents JADE sous-jacents.
+
+### 4.3 Intégration de l'Agentic AI et Superviseur LLM (`TacticalAdvisorAgent`)
+Pour satisfaire aux exigences d'intégration des LLMs et de l'Agentic AI au SMA, nous avons conçu un agent superviseur cognitif de haut niveau :
+1. **Enregistrement et découverte FIPA :** `TacticalAdvisorAgent` s'enregistre auprès du Directory Facilitator sous le type de service `tactical-advisor`.
+2. **Protocole de consultation FIPA-ACL :** Lors des transitions en mode `EMERGENCY` ou sur demande de l'opérateur dans l'IHM, le `CommandCenterAgent` transmet un message `FIPA-ACL REQUEST` (`DISASTER-TACTICAL-ADVICE`).
+3. **Raisonnement Agentique & Appel d'Outils (Tool Calling) :** Le moteur `LlmAgenticEngine` déploie une chaîne de pensée (*Chain-of-Thought*) et exécute de manière autonome cinq outils métier :
+   - `tool_get_threatened_victims()` : filtre les victimes sous péril thermique imminent ($d_{\text{feu}} \le 2$).
+   - `tool_analyze_fire_front()` : calcule le centroïde et le vecteur d'expansion du brasier.
+   - `tool_evaluate_rescuers()` : quantifie la disponibilité de la flotte (libres, engagés, neutralisés).
+   - `tool_recommend_strategy()` : émet un arbitrage stratégique macro (`EXPLORE`, `RESCUE`, `EMERGENCY`).
+   - `tool_generate_crisis_briefing()` : rédige une synthèse opérationnelle en langage naturel.
+4. **Architecture Triple Moteur (Offline, Ollama, API Distante) :**
+   - *Mode Offline Déterministe :* Heuristique interne simulant le raisonnement agentique, garantissant 100% de disponibilité sans connexion.
+   - *Mode Local Ollama :* Connexion HTTP native Java 17 vers `llama3` ou `mistral` en local.
+   - *Mode API Distante :* Endpoints compatibles OpenAI/Gemini avec repli automatique (*fallback*) en cas d'indisponibilité réseau.
 
 ---
 

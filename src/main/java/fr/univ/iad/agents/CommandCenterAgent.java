@@ -1,5 +1,7 @@
 package fr.univ.iad.agents;
 
+import fr.univ.iad.agentic.TacticalAdvicePayload;
+import fr.univ.iad.agentic.TacticalAdviceRequest;
 import fr.univ.iad.comm.*;
 import fr.univ.iad.config.GameConfig;
 import fr.univ.iad.core.Cell;
@@ -80,6 +82,18 @@ public class CommandCenterAgent extends Agent {
     private int cooldownTurns = 2;
     private String strategyMode = "DYNAMIC";
 
+    private static CommandCenterAgent instance;
+    private TacticalAdvicePayload latestAdvice = null;
+    private int lastAdviceTurn = -1;
+
+    public static CommandCenterAgent getInstance() {
+        return instance;
+    }
+
+    public TacticalAdvicePayload getLatestAdvice() {
+        return latestAdvice;
+    }
+
     // Active Contract Net negotiation tracking
     private boolean negotiationInProgress = false;
     private String currentTaskId = null;
@@ -90,6 +104,7 @@ public class CommandCenterAgent extends Agent {
 
     @Override
     protected void setup() {
+        instance = this;
         Object[] args = getArguments();
         if (args != null && args.length > 0 && args[0] instanceof Boolean) {
             communicationEnabled = (Boolean) args[0];
@@ -124,6 +139,7 @@ public class CommandCenterAgent extends Agent {
     @Override
     protected void takeDown() {
         DFHelper.deregister(this);
+        if (instance == this) instance = null;
     }
 
     public Strategy getCurrentStrategy() {
@@ -164,6 +180,8 @@ public class CommandCenterAgent extends Agent {
                         handleReport(msg);
                     } else if (MessageTypes.ONTOLOGY_CNET.equals(ontology)) {
                         handleContractNetResponse(msg);
+                    } else if (MessageTypes.ONTOLOGY_ADVICE.equals(ontology)) {
+                        handleTacticalAdvice(msg);
                     }
                 } catch (Exception e) {
                     System.err.println("[" + getLocalName() + "] Error processing message: " + e.getMessage());
@@ -253,6 +271,19 @@ public class CommandCenterAgent extends Agent {
                 // Rescuer refused (busy or no safe path)
             }
         }
+
+        private void handleTacticalAdvice(ACLMessage msg) throws Exception {
+            Object content = msg.getContentObject();
+            if (content instanceof TacticalAdvicePayload) {
+                TacticalAdvicePayload advice = (TacticalAdvicePayload) content;
+                latestAdvice = advice;
+                SimulationEventManager.getInstance().publish(new SimulationEvent(
+                        SimulationEvent.EventType.MESSAGE_EXCHANGED, currentTurn,
+                        msg.getSender().getLocalName(), getLocalName(),
+                        "Tactical advice received: " + advice.getRecommendedStrategy(), advice
+                ));
+            }
+        }
     }
 
     /**
@@ -291,8 +322,55 @@ public class CommandCenterAgent extends Agent {
                 }
             }
 
+            // Periodic or event-driven consultation of TacticalAdvisorAgent (LLM supervisor)
+            if (communicationEnabled && currentTurn > 0 &&
+                    (currentTurn == 1 || currentTurn % 20 == 0 || (currentStrategy == Strategy.EMERGENCY && currentTurn != lastAdviceTurn))) {
+                requestTacticalAdvice();
+            }
+
             block(150);
         }
+    }
+
+    public void requestTacticalAdvice() {
+        List<AID> advisors = DFHelper.searchService(this, MessageTypes.SERVICE_ADVISOR);
+        if (advisors.isEmpty()) return;
+
+        lastAdviceTurn = currentTurn;
+        TacticalAdviceRequest req = buildAdviceRequest();
+
+        ACLMessage requestMsg = new ACLMessage(ACLMessage.REQUEST);
+        requestMsg.addReceiver(advisors.get(0));
+        requestMsg.setOntology(MessageTypes.ONTOLOGY_ADVICE);
+        requestMsg.setConversationId("advice-" + currentTurn);
+        try {
+            requestMsg.setContentObject(req);
+            send(requestMsg);
+        } catch (IOException e) {
+            // ignore
+        }
+    }
+
+    public TacticalAdviceRequest buildAdviceRequest() {
+        List<TacticalAdviceRequest.VictimSummary> victimSummaries = new ArrayList<>();
+        int rescued = 0;
+        int lost = 0;
+        for (KnownVictim kv : knownVictims.values()) {
+            if ("RESCUED".equals(kv.status)) rescued++;
+            else if ("LOST".equals(kv.status)) lost++;
+            victimSummaries.add(new TacticalAdviceRequest.VictimSummary(
+                    kv.id, kv.position, kv.status, kv.urgency, kv.threatened, kv.assignedRescuer
+            ));
+        }
+        int remaining = Math.max(0, knownVictims.size() - rescued - lost);
+        return new TacticalAdviceRequest(
+                currentTurn, gridWidth, gridHeight,
+                rescued, lost, remaining,
+                currentStrategy != null ? currentStrategy.name() : "EXPLORE",
+                victimSummaries,
+                new ArrayList<>(knownFires.keySet()),
+                new HashMap<>(rescuerStates)
+        );
     }
 
     private void updateUrgencyScores() {
