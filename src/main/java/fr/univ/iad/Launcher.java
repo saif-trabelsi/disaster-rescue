@@ -175,7 +175,7 @@ public class Launcher {
         System.out.println("  --rescuers <int>  Number of rescuers (default: 3)");
         System.out.println("  --drones <int>    Number of drones (default: 2)");
         System.out.println("  --strategy-mode   Cognitive strategy mode: DYNAMIC (default) or FIXED_RESCUE");
-        System.out.println("  --llm-provider    LLM Supervisor: OFFLINE (default), OLLAMA, OPENAI, or GEMINI");
+        System.out.println("  --llm-provider    LLM Supervisor: OFFLINE (default), OLLAMA, OPENAI, OPENROUTER, or GEMINI");
         System.out.println("  --llm-model <M>   LLM model name (default: mistral / llama3)");
         System.out.println("  --llm-url <url>   Ollama/API endpoint URL");
         System.out.println("  --no-advisor      Disable TacticalAdvisorAgent");

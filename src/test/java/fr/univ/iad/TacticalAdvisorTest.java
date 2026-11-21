@@ -87,6 +87,29 @@ public class TacticalAdvisorTest {
     }
 
     @Test
+    public void testOpenRouterConfigurationAndFallback() {
+        LlmAgenticEngine engine = new LlmAgenticEngine(
+                LlmAgenticEngine.Provider.OPENROUTER,
+                null,
+                "http://localhost:65534/api/v1/chat/completions",
+                "test-key"
+        );
+
+        TacticalAdviceRequest request = new TacticalAdviceRequest(
+                7, 20, 20, 0, 0, 9, "EXPLORE",
+                List.of(), List.of(), Map.of()
+        );
+
+        TacticalAdvicePayload payload = assertDoesNotThrow(() -> engine.analyze(request));
+
+        assertEquals(LlmAgenticEngine.Provider.OPENROUTER, engine.getProvider());
+        assertEquals(LlmAgenticEngine.DEFAULT_OPENROUTER_MODEL, engine.getModelName());
+        assertNotNull(payload);
+        assertTrue(payload.getChainOfThought().contains("OpenRouter"),
+                "Should identify the OpenRouter fallback");
+    }
+
+    @Test
     public void testGeminiPrimaryWithCascadingFallback() {
         // Create engine configured with Gemini as primary and the user's key
         LlmAgenticEngine engine = LlmAgenticEngine.createDefault();

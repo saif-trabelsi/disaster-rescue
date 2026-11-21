@@ -13,6 +13,7 @@ import jade.lang.acl.ACLMessage;
 import jade.lang.acl.MessageTemplate;
 
 import java.io.IOException;
+import java.util.Locale;
 
 /**
  * Tactical Advisor Agent (Agentic AI / LLM Supervisor).
@@ -47,7 +48,9 @@ public class TacticalAdvisorAgent extends Agent {
 
         if (args != null && args.length > 0 && args[0] != null) {
             try {
-                provider = LlmAgenticEngine.Provider.valueOf(args[0].toString().toUpperCase());
+                String providerName = args[0].toString().toUpperCase(Locale.ROOT);
+                if ("OPENAI".equals(providerName)) providerName = "OPENAI_COMPATIBLE";
+                provider = LlmAgenticEngine.Provider.valueOf(providerName);
             } catch (Exception e) {
                 provider = LlmAgenticEngine.Provider.OFFLINE;
             }

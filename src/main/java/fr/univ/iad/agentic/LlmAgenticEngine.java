@@ -19,12 +19,15 @@ public class LlmAgenticEngine {
         GEMINI,
         OLLAMA,
         OPENAI_COMPATIBLE,
-        OFFLINE
+        OFFLINE,
+        OPENROUTER
     }
 
     public static final String DEFAULT_GEMINI_KEY = System.getenv("GEMINI_API_KEY") != null ?
             System.getenv("GEMINI_API_KEY") : "";
     public static final String DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+    public static final String DEFAULT_OPENROUTER_MODEL = "openai/gpt-4o-mini";
+    public static final String DEFAULT_OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
     private final Provider provider;
     private final String modelName;
@@ -35,11 +38,18 @@ public class LlmAgenticEngine {
     public LlmAgenticEngine(Provider provider, String modelName, String endpointUrl, String apiKey) {
         this.provider = provider != null ? provider : Provider.GEMINI;
         this.modelName = modelName != null && !modelName.isBlank() ? modelName :
-                (this.provider == Provider.GEMINI ? DEFAULT_GEMINI_MODEL : "mistral");
+                (this.provider == Provider.GEMINI ? DEFAULT_GEMINI_MODEL :
+                        (this.provider == Provider.OPENROUTER ? DEFAULT_OPENROUTER_MODEL : "mistral"));
         this.endpointUrl = endpointUrl != null && !endpointUrl.isBlank() ? endpointUrl :
-                (this.provider == Provider.GEMINI ? "https://generativelanguage.googleapis.com/v1beta/models/" : "http://localhost:11434/api/generate");
+                (this.provider == Provider.GEMINI ? "https://generativelanguage.googleapis.com/v1beta/models/" :
+                        (this.provider == Provider.OPENROUTER ? DEFAULT_OPENROUTER_URL :
+                                (this.provider == Provider.OPENAI_COMPATIBLE ? "https://api.openai.com/v1/chat/completions" :
+                                        "http://localhost:11434/api/generate")));
         this.apiKey = apiKey != null && !apiKey.isBlank() ? apiKey :
-                (this.provider == Provider.GEMINI ? DEFAULT_GEMINI_KEY : System.getenv("OPENAI_API_KEY"));
+                (this.provider == Provider.GEMINI ? DEFAULT_GEMINI_KEY :
+                        (this.provider == Provider.OPENROUTER ?
+                                (System.getenv("OPENROUTER_API_KEY") != null ? System.getenv("OPENROUTER_API_KEY") : "") :
+                                System.getenv("OPENAI_API_KEY")));
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(3))
                 .build();
@@ -99,6 +109,13 @@ public class LlmAgenticEngine {
             } catch (Exception e) {
                 System.err.println("[LlmAgenticEngine] Remote API call failed (" + e.getMessage() + "), falling back to Offline Engine.");
                 return runOfflineReasoning(request, startTime, "[Fallback from API: " + e.getMessage() + "]");
+            }
+        } else if (provider == Provider.OPENROUTER) {
+            try {
+                return callOpenAiCompatible(request, startTime);
+            } catch (Exception e) {
+                System.err.println("[LlmAgenticEngine] OpenRouter call failed (" + e.getMessage() + "), falling back to Offline Engine.");
+                return runOfflineReasoning(request, startTime, "[Fallback from OpenRouter: " + e.getMessage() + "]");
             }
         }
 
@@ -204,6 +221,8 @@ public class LlmAgenticEngine {
         );
     }
 
+
+    
     private List<TacticalAdviceRequest.VictimSummary> toolGetThreatenedVictims(TacticalAdviceRequest req) {
         List<TacticalAdviceRequest.VictimSummary> threatened = new ArrayList<>();
         for (TacticalAdviceRequest.VictimSummary v : req.getVictims()) {
@@ -263,6 +282,8 @@ public class LlmAgenticEngine {
         return false;
     }
 
+
+
     private TacticalAdvicePayload callOllama(TacticalAdviceRequest req, long startTime) throws Exception {
         String prompt = buildPrompt(req);
         String escapedPrompt = prompt.replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "");
@@ -314,10 +335,63 @@ public class LlmAgenticEngine {
 
     private TacticalAdvicePayload callOpenAiCompatible(TacticalAdviceRequest req, long startTime) throws Exception {
         if (apiKey == null || apiKey.isBlank()) {
-            throw new IllegalStateException("API Key not found for remote provider");
+            throw new IllegalStateException(provider == Provider.OPENROUTER ?
+                    "OpenRouter API key not found (set OPENROUTER_API_KEY or use --llm-key)" :
+                    "API key not found for remote provider");
         }
-        // Minimal fallback to offline if API call fails
-        return runOfflineReasoning(req, startTime, "Remote API simulated check");
+
+        String prompt = buildPrompt(req);
+        String escapedPrompt = escapeJson(prompt);
+        String jsonPayload = String.format(Locale.US,
+                "{\"model\":\"%s\",\"messages\":[{\"role\":\"user\",\"content\":\"%s\"}],\"temperature\":0.2}",
+                escapeJson(modelName), escapedPrompt);
+
+        HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
+                .uri(URI.create(endpointUrl))
+                .header("Authorization", "Bearer " + apiKey)
+                .header("Content-Type", "application/json")
+                .timeout(Duration.ofSeconds(3))
+                .POST(HttpRequest.BodyPublishers.ofString(jsonPayload));
+
+        if (provider == Provider.OPENROUTER) {
+            requestBuilder.header("HTTP-Referer", "http://localhost")
+                    .header("X-Title", "Disaster Rescue");
+        }
+
+        HttpResponse<String> response = httpClient.send(requestBuilder.build(), HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() != 200) {
+            throw new RuntimeException(provider == Provider.OPENROUTER ?
+                    "OpenRouter HTTP " + response.statusCode() + " : " + response.body() :
+                    "OpenAI-compatible HTTP " + response.statusCode() + " : " + response.body());
+        }
+
+        String outputText = extractOpenAiContent(response.body());
+        if (outputText.isBlank()) {
+            throw new RuntimeException("Remote API returned an empty response");
+        }
+
+        String strategy = "RESCUE";
+        String upperOutput = outputText.toUpperCase(Locale.ROOT);
+        if (upperOutput.contains("EMERGENCY")) strategy = "EMERGENCY";
+        else if (upperOutput.contains("EXPLORE")) strategy = "EXPLORE";
+
+        List<String> tools = List.of(
+                "tool_get_threatened_victims()",
+                "tool_analyze_fire_front()",
+                "tool_evaluate_rescuers()",
+                "openai_compatible_chat_completion(" + modelName + ")");
+        long latency = System.currentTimeMillis() - startTime;
+
+        return new TacticalAdvicePayload(
+                req.getTurn(),
+                (provider == Provider.OPENROUTER ? "OPENROUTER (" : "OPENAI (" ) + modelName + ")",
+                modelName,
+                outputText,
+                tools,
+                strategy,
+                extractBriefing(outputText, req),
+                latency
+        );
     }
 
     public TacticalAdvicePayload callGemini(TacticalAdviceRequest req, long startTime) throws Exception {
@@ -392,6 +466,8 @@ public class LlmAgenticEngine {
         }
     }
 
+
+
     private String extractGeminiText(String json) {
         int textIdx = json.indexOf("\"text\": \"");
         if (textIdx != -1) {
@@ -430,6 +506,54 @@ public class LlmAgenticEngine {
         return text.lines().filter(l -> !l.isBlank() && !l.startsWith("[")).findFirst()
                 .orElse("Conseil tactique émis par Gemini (" + modelName + ") au Tour " + req.getTurn());
     }
+
+    private String escapeJson(String value) {
+        if (value == null) return "";
+        return value.replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\b", "\\b")
+                .replace("\f", "\\f")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r")
+                .replace("\t", "\\t");
+    }
+
+    private String extractOpenAiContent(String json) {
+        int contentMarker = json.indexOf("\"content\"");
+        if (contentMarker == -1) return "";
+        int colon = json.indexOf(':', contentMarker);
+        if (colon == -1) return "";
+        int startQuote = json.indexOf('"', colon);
+        if (startQuote == -1) return "";
+
+        StringBuilder value = new StringBuilder();
+        boolean escaped = false;
+        for (int i = startQuote + 1; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (escaped) {
+                switch (c) {
+                    case '"': value.append('"'); break;
+                    case '\\': value.append('\\'); break;
+                    case 'n': value.append('\n'); break;
+                    case 'r': value.append('\r'); break;
+                    case 't': value.append('\t'); break;
+                    case 'b': value.append('\b'); break;
+                    case 'f': value.append('\f'); break;
+                    default: value.append(c); break;
+                }
+                escaped = false;
+            } else if (c == '\\') {
+                escaped = true;
+            } else if (c == '"') {
+                break;
+            } else {
+                value.append(c);
+            }
+        }
+        return value.toString();
+    }
+
+
 
     private String buildPrompt(TacticalAdviceRequest req) {
         return "Tu es le Conseiller Tactique IA d'un système multi-agent de secours (JADE). " +

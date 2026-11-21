@@ -139,9 +139,9 @@ java -jar target/disaster-rescue-1.0.0.jar --headless --seed 42 --policy CAUTIOU
 | `--no-comm` | None | Disables inter-agent communication (Ablation mode) | Enabled |
 | `--policy` | `CAUTIOUS` \| `BOLD` | Rescuer BDI intention reconsideration policy | `CAUTIOUS` |
 | `--strategy-mode` | `DYNAMIC` \| `FIXED_RESCUE` | Cognitive strategy selection mode | `DYNAMIC` |
-| `--llm-provider` | `GEMINI` \| `OLLAMA` \| `OFFLINE` \| `OPENAI` | Tactical Advisor LLM Provider | `GEMINI` |
-| `--llm-model` | `<string>` | LLM model name (e.g. `gemini-2.5-flash`, `mistral`) | `gemini-2.5-flash` |
-| `--llm-key` | `<key>` | API key (or via environment variable `GEMINI_API_KEY`) | Env `GEMINI_API_KEY` |
+| `--llm-provider` | `GEMINI` \| `OLLAMA` \| `OFFLINE` \| `OPENAI` \| `OPENROUTER` | Tactical Advisor LLM Provider | `GEMINI` |
+| `--llm-model` | `<string>` | LLM model name (e.g. `gemini-2.5-flash`, `mistral`, `openai/gpt-4o-mini`) | Provider default |
+| `--llm-key` | `<key>` | API key (or via `GEMINI_API_KEY`, `OPENAI_API_KEY`, or `OPENROUTER_API_KEY`) | Matching environment variable |
 | `--llm-url` | `<url>` | Custom Ollama/API endpoint | Google v1beta / Ollama URL |
 | `--no-advisor` | None | Disables TacticalAdvisorAgent | Enabled |
 | `--rescuers` | `<int>` | Number of rescuer agents | `3` |
