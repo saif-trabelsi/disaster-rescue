@@ -16,11 +16,15 @@ import java.util.*;
 public class LlmAgenticEngine {
 
     public enum Provider {
-        OFFLINE,
+        GEMINI,
         OLLAMA,
         OPENAI_COMPATIBLE,
-        GEMINI
+        OFFLINE
     }
+
+    public static final String DEFAULT_GEMINI_KEY = System.getenv("GEMINI_API_KEY") != null ?
+            System.getenv("GEMINI_API_KEY") : "";
+    public static final String DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
 
     private final Provider provider;
     private final String modelName;
@@ -29,13 +33,20 @@ public class LlmAgenticEngine {
     private final HttpClient httpClient;
 
     public LlmAgenticEngine(Provider provider, String modelName, String endpointUrl, String apiKey) {
-        this.provider = provider != null ? provider : Provider.OFFLINE;
-        this.modelName = modelName != null && !modelName.isBlank() ? modelName : "mistral";
-        this.endpointUrl = endpointUrl != null && !endpointUrl.isBlank() ? endpointUrl : "http://localhost:11434/api/generate";
-        this.apiKey = apiKey != null ? apiKey : System.getenv("OPENAI_API_KEY");
+        this.provider = provider != null ? provider : Provider.GEMINI;
+        this.modelName = modelName != null && !modelName.isBlank() ? modelName :
+                (this.provider == Provider.GEMINI ? DEFAULT_GEMINI_MODEL : "mistral");
+        this.endpointUrl = endpointUrl != null && !endpointUrl.isBlank() ? endpointUrl :
+                (this.provider == Provider.GEMINI ? "https://generativelanguage.googleapis.com/v1beta/models/" : "http://localhost:11434/api/generate");
+        this.apiKey = apiKey != null && !apiKey.isBlank() ? apiKey :
+                (this.provider == Provider.GEMINI ? DEFAULT_GEMINI_KEY : System.getenv("OPENAI_API_KEY"));
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(3))
                 .build();
+    }
+
+    public static LlmAgenticEngine createDefault() {
+        return new LlmAgenticEngine(Provider.GEMINI, DEFAULT_GEMINI_MODEL, null, DEFAULT_GEMINI_KEY);
     }
 
     public static LlmAgenticEngine createOffline() {
@@ -52,18 +63,37 @@ public class LlmAgenticEngine {
 
     /**
      * Executes the Agentic AI reasoning cycle on the received request.
+     * Primary: GEMINI -> Secondary fallback: OLLAMA -> Tertiary fallback: OFFLINE.
      */
     public TacticalAdvicePayload analyze(TacticalAdviceRequest request) {
         long startTime = System.currentTimeMillis();
 
-        if (provider == Provider.OLLAMA) {
+        if (provider == Provider.GEMINI) {
+            // Tier 1: Try Gemini
+            try {
+                return callGemini(request, startTime);
+            } catch (Exception eGemini) {
+                String errMsg = eGemini.getMessage() != null ? eGemini.getMessage() : eGemini.toString();
+                String friendlyReason = errMsg.contains("429") ? "Quota gratuit journalier dépassé (20 req/j)" :
+                        (errMsg.contains("503") ? "Serveur Google surchargé (HTTP 503)" :
+                        (errMsg.contains("timed out") ? "Délai réseau dépassé (>3s)" : errMsg));
+                System.err.println("[LlmAgenticEngine] Gemini indisponible (" + friendlyReason + "), tentative fallback...");
+                // Tier 2: Fallback to Ollama
+                try {
+                    return callOllama(request, startTime);
+                } catch (Exception eOllama) {
+                    // Tier 3: Fallback to Offline Engine
+                    return runOfflineReasoning(request, startTime, "[Fallback actif : " + friendlyReason + " | Bascule automatique sur Moteur Agentic Heuristique]");
+                }
+            }
+        } else if (provider == Provider.OLLAMA) {
             try {
                 return callOllama(request, startTime);
             } catch (Exception e) {
                 System.err.println("[LlmAgenticEngine] Ollama call failed (" + e.getMessage() + "), falling back to Offline Engine.");
                 return runOfflineReasoning(request, startTime, "[Fallback from Ollama: " + e.getMessage() + "]");
             }
-        } else if (provider == Provider.OPENAI_COMPATIBLE || provider == Provider.GEMINI) {
+        } else if (provider == Provider.OPENAI_COMPATIBLE) {
             try {
                 return callOpenAiCompatible(request, startTime);
             } catch (Exception e) {
@@ -288,6 +318,117 @@ public class LlmAgenticEngine {
         }
         // Minimal fallback to offline if API call fails
         return runOfflineReasoning(req, startTime, "Remote API simulated check");
+    }
+
+    public TacticalAdvicePayload callGemini(TacticalAdviceRequest req, long startTime) throws Exception {
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new IllegalStateException("Clé d'API Gemini non configurée (définir GEMINI_API_KEY ou argument --llm-key)");
+        }
+        String baseUrl = endpointUrl.endsWith("/") ? endpointUrl : endpointUrl + "/";
+        String targetUrl = baseUrl + modelName + ":generateContent?key=" + apiKey;
+
+        StringBuilder promptBuilder = new StringBuilder();
+        promptBuilder.append("Tu es le Conseiller Tactique IA d'un système multi-agent de secours (JADE) intervenant après un séisme urbain.\n");
+        promptBuilder.append("État actuel au Tour ").append(req.getTurn()).append(" :\n");
+        promptBuilder.append("- Foyers de feu actifs : ").append(req.getFirePositions().size()).append(" cases en combustion.\n");
+        promptBuilder.append("- Victimes : ").append(req.getRescuedCount()).append(" secourues, ")
+                .append(req.getLostCount()).append(" perdues, ")
+                .append(req.getRemainingVictims()).append(" restantes.\n");
+        promptBuilder.append("- Victimes menacées directement par le feu (distance <= 2) : ")
+                .append(req.getVictims().stream().filter(v -> v.threatened).count()).append(".\n");
+        promptBuilder.append("- Sauveteurs disponibles : ").append(toolEvaluateRescuerAvailability(req)).append(".\n\n");
+        promptBuilder.append("En tant qu'agent superviseur, utilise tes outils d'analyse tactique et réponds selon ce format :\n");
+        promptBuilder.append("[CHAIN-OF-THOUGHT]\n(Ton analyse pas à pas des risques et des priorités)\n");
+        promptBuilder.append("[STRATEGIE]\n(EXPLORE, RESCUE ou EMERGENCY)\n");
+        promptBuilder.append("[COMPTE-RENDU]\n(Une synthèse opérationnelle en français de 2 phrases pour orienter les sauveteurs)\n");
+
+        String escapedText = promptBuilder.toString()
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n")
+                .replace("\r", "");
+
+        String jsonPayload = "{\"contents\":[{\"parts\":[{\"text\":\"" + escapedText + "\"}]}]}";
+
+        HttpRequest httpRequest = HttpRequest.newBuilder()
+                .uri(URI.create(targetUrl))
+                .header("Content-Type", "application/json")
+                .header("x-goog-api-key", apiKey)
+                .timeout(Duration.ofSeconds(3))
+                .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
+                .build();
+
+        HttpResponse<String> response = httpClient.send(httpRequest, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() == 200) {
+            String body = response.body();
+            String outputText = extractGeminiText(body);
+
+            String strategy = "RESCUE";
+            if (outputText.toUpperCase().contains("EMERGENCY")) strategy = "EMERGENCY";
+            else if (outputText.toUpperCase().contains("EXPLORE")) strategy = "EXPLORE";
+
+            List<String> tools = new ArrayList<>();
+            tools.add("tool_get_threatened_victims()");
+            tools.add("tool_analyze_fire_front()");
+            tools.add("tool_evaluate_rescuers()");
+            tools.add("tool_recommend_strategy(" + strategy + ")");
+            tools.add("gemini_api_generate(" + modelName + ")");
+
+            String briefing = extractBriefing(outputText, req);
+            long latency = System.currentTimeMillis() - startTime;
+
+            return new TacticalAdvicePayload(
+                    req.getTurn(),
+                    "GEMINI (" + modelName + ")",
+                    modelName,
+                    outputText,
+                    tools,
+                    strategy,
+                    briefing,
+                    latency
+            );
+        } else {
+            throw new RuntimeException("Gemini HTTP " + response.statusCode() + " : " + response.body());
+        }
+    }
+
+    private String extractGeminiText(String json) {
+        int textIdx = json.indexOf("\"text\": \"");
+        if (textIdx != -1) {
+            int start = textIdx + 9;
+            StringBuilder sb = new StringBuilder();
+            boolean escaped = false;
+            for (int i = start; i < json.length(); i++) {
+                char c = json.charAt(i);
+                if (escaped) {
+                    if (c == 'n') sb.append('\n');
+                    else if (c == 'r') sb.append('\r');
+                    else if (c == 't') sb.append('\t');
+                    else if (c == '"') sb.append('"');
+                    else if (c == '\\') sb.append('\\');
+                    else sb.append(c);
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else if (c == '"') {
+                    break;
+                } else {
+                    sb.append(c);
+                }
+            }
+            return sb.toString();
+        }
+        return json;
+    }
+
+    private String extractBriefing(String text, TacticalAdviceRequest req) {
+        if (text.contains("[COMPTE-RENDU]")) {
+            String sub = text.substring(text.indexOf("[COMPTE-RENDU]") + 14).trim();
+            return sub.lines().filter(l -> !l.isBlank() && !l.startsWith("[")).findFirst()
+                    .orElse(sub);
+        }
+        return text.lines().filter(l -> !l.isBlank() && !l.startsWith("[")).findFirst()
+                .orElse("Conseil tactique émis par Gemini (" + modelName + ") au Tour " + req.getTurn());
     }
 
     private String buildPrompt(TacticalAdviceRequest req) {

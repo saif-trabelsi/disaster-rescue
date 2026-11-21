@@ -323,8 +323,10 @@ public class CommandCenterAgent extends Agent {
             }
 
             // Periodic or event-driven consultation of TacticalAdvisorAgent (LLM supervisor)
+            boolean strategyShiftedToEmergency = (previousStrategy != currentStrategy && currentStrategy == Strategy.EMERGENCY);
             if (communicationEnabled && currentTurn > 0 &&
-                    (currentTurn == 1 || currentTurn % 20 == 0 || (currentStrategy == Strategy.EMERGENCY && currentTurn != lastAdviceTurn))) {
+                    (currentTurn == 1 || currentTurn % 20 == 0 || strategyShiftedToEmergency) &&
+                    (currentTurn - lastAdviceTurn >= 10)) {
                 requestTacticalAdvice();
             }
 

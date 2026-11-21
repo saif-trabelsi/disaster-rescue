@@ -47,11 +47,11 @@ public class GameConfig implements Serializable, Cloneable {
     // Cognitive strategy mode: DYNAMIC (EXPLORE/RESCUE/EMERGENCY) vs FIXED_RESCUE
     private String strategyMode = "DYNAMIC";
 
-    // Agentic AI / LLM Supervisor settings
-    private String llmProvider = "OFFLINE"; // OFFLINE, OLLAMA, OPENAI_COMPATIBLE, GEMINI
-    private String llmModel = "mistral";
-    private String llmEndpointUrl = "http://localhost:11434/api/generate";
-    private String llmApiKey = null;
+    // Agentic AI / LLM Supervisor settings (Primary: GEMINI, Fallback: OLLAMA, Tertiary: OFFLINE)
+    private String llmProvider = "GEMINI";
+    private String llmModel = "gemini-2.5-flash";
+    private String llmEndpointUrl = "https://generativelanguage.googleapis.com/v1beta/models/";
+    private String llmApiKey = System.getenv("GEMINI_API_KEY") != null ? System.getenv("GEMINI_API_KEY") : "";
     private boolean advisorEnabled = true;
 
     public GameConfig() {

@@ -85,4 +85,26 @@ public class TacticalAdvisorTest {
         assertTrue(payload.getChainOfThought().contains("Fallback"), "Should indicate fallback in Chain-of-Thought");
         assertEquals("EXPLORE", payload.getRecommendedStrategy());
     }
+
+    @Test
+    public void testGeminiPrimaryWithCascadingFallback() {
+        // Create engine configured with Gemini as primary and the user's key
+        LlmAgenticEngine engine = LlmAgenticEngine.createDefault();
+        assertEquals(LlmAgenticEngine.Provider.GEMINI, engine.getProvider());
+
+        TacticalAdviceRequest request = new TacticalAdviceRequest(
+                12, 20, 20, 2, 1, 6, "RESCUE",
+                List.of(new TacticalAdviceRequest.VictimSummary(3, new Position(8, 8), "UNASSIGNED", 95.0, false, null)),
+                List.of(new Position(14, 14)),
+                Map.of("Rescuer-1", "IDLE", "Rescuer-2", "IDLE")
+        );
+
+        TacticalAdvicePayload payload = assertDoesNotThrow(() -> engine.analyze(request));
+
+        assertNotNull(payload, "Payload must never be null under cascading fallback");
+        assertNotNull(payload.getRecommendedStrategy(), "Strategy should be set");
+        assertNotNull(payload.getNaturalLanguageBriefing(), "Briefing should be set");
+        assertTrue(payload.getToolsInvoked().size() >= 3, "Tools must be invoked");
+        System.out.println("Gemini/Fallback Execution Result: " + payload.getProvider() + " -> " + payload.getNaturalLanguageBriefing());
+    }
 }
