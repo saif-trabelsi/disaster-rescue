@@ -44,19 +44,21 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
 
     // Controls
     private final JButton pauseResumeBtn = new JButton("⏸️ Pause");
-    private final JButton stepBtn = new JButton("⏭️ Step (+1)");
-    private final JButton stepBackBtn = new JButton("⏮️ Step Back (-1)");
+    private final JButton stepBtn = new JButton("⏭️ Pas (+1)");
+    private final JButton stepBackBtn = new JButton("⏮️ (-1)");
     private final JSlider speedSlider = new JSlider(1, 6, 3);
-    private final JLabel speedLabel = new JLabel("Speed: 1.0x (400ms)");
-    private final JTextField seedField = new JTextField("42", 5);
-    private final JButton restartBtn = new JButton("🔄 Restart");
-    private final JComboBox<String> fogCombo = new JComboBox<>(new String[]{"Ground Truth", "Command Center", "Selected Agent"});
-    private final JToggleButton reasoningToggle = new JToggleButton("Reasoning Overlay", true);
-    private final JCheckBox autoPauseCheck = new JCheckBox("Pause on Key Events", false);
-    private final JToggleButton themeToggle = new JToggleButton("🌙 Dark", true);
-    private final JButton guidedDemoBtn = new JButton("🎬 Guided Demo");
-    private final JButton helpBtn = new JButton("❓ Help / Guide");
-    private final JButton screenshotBtn = new JButton("📷 Screenshot");
+    private final JLabel speedLabel = new JLabel("Vitesse: 1.0x");
+    private final JTextField seedField = new JTextField("42", 4);
+    private final JButton restartBtn = new JButton("🔄 Relancer");
+    private final JToggleButton viewModeToggle = new JToggleButton("✨ Mode Simple", true);
+    private final JComboBox<String> fogCombo = new JComboBox<>(new String[]{"Vue Complète (Réalité)", "Vue Command Center", "Vue Agent Sélectionné"});
+    private final JToggleButton reasoningToggle = new JToggleButton("Tracé Raisonnement A*", true);
+    private final JCheckBox autoPauseCheck = new JCheckBox("Pause sur événements clés", false);
+    private final JToggleButton themeToggle = new JToggleButton("🌙 Sombre", true);
+    private final JButton guidedDemoBtn = new JButton("🎬 Démo Guidée");
+    private final JButton optionsBtn = new JButton("⚙️ Options");
+    private final JButton helpBtn = new JButton("❓ Aide");
+    private final JButton screenshotBtn = new JButton("📷 Capture");
 
     // Bottom Bar
     private final JSlider timelineSlider = new JSlider(0, 200, 0);
@@ -144,26 +146,29 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
     private JToolBar createTopToolBar() {
         JToolBar bar = new JToolBar();
         bar.setFloatable(false);
-        bar.setLayout(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        bar.setLayout(new FlowLayout(FlowLayout.LEFT, 8, 4));
         bar.setBackground(new Color(238, 241, 246));
-        bar.setBorder(new EmptyBorder(3, 6, 3, 6));
+        bar.setBorder(new EmptyBorder(4, 8, 4, 8));
 
-        // 1. Play / Pause
-        pauseResumeBtn.setFont(new Font("SansSerif", Font.BOLD, 11));
+        // Group 1: Contrôles de Simulation
+        pauseResumeBtn.setFont(new Font("SansSerif", Font.BOLD, 12));
+        pauseResumeBtn.setBackground(new Color(41, 128, 185));
+        pauseResumeBtn.setForeground(Color.WHITE);
+        pauseResumeBtn.setFocusPainted(false);
         pauseResumeBtn.addActionListener(e -> togglePlayPause());
         bar.add(pauseResumeBtn);
 
-        // 2. Step forward & Step back
-        stepBackBtn.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        stepBackBtn.addActionListener(e -> stepBack());
-        bar.add(stepBackBtn);
-
         stepBtn.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        stepBtn.setFocusPainted(false);
         stepBtn.addActionListener(e -> stepForward());
         bar.add(stepBtn);
 
-        // 3. Speed slider with labeled stops
-        speedSlider.setPreferredSize(new Dimension(110, 24));
+        restartBtn.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        restartBtn.setFocusPainted(false);
+        restartBtn.addActionListener(e -> restartWithCurrentSeed());
+        bar.add(restartBtn);
+
+        speedSlider.setPreferredSize(new Dimension(90, 22));
         speedSlider.setMajorTickSpacing(1);
         speedSlider.setPaintTicks(true);
         speedSlider.setSnapToTicks(true);
@@ -172,68 +177,102 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
         speedLabel.setFont(new Font("SansSerif", Font.PLAIN, 10));
         bar.add(speedLabel);
 
-        bar.addSeparator();
+        bar.addSeparator(new Dimension(10, 24));
 
-        // 4. Seed field & Restart
-        bar.add(new JLabel("Seed:"));
-        seedField.setPreferredSize(new Dimension(50, 22));
+        // Group 2: Scénario & Démo
+        JLabel seedLbl = new JLabel("Graine :");
+        seedLbl.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        bar.add(seedLbl);
+        seedField.setPreferredSize(new Dimension(48, 22));
         bar.add(seedField);
-        restartBtn.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        restartBtn.addActionListener(e -> restartWithCurrentSeed());
-        bar.add(restartBtn);
 
-        bar.addSeparator();
-
-        // 5. Fog of War 3-way mode
-        bar.add(new JLabel("Fog:"));
-        fogCombo.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        fogCombo.addActionListener(e -> {
-            int idx = fogCombo.getSelectedIndex();
-            if (idx == 0) gridPanel.setFogMode(GridPanel.FogMode.GROUND_TRUTH);
-            else if (idx == 1) gridPanel.setFogMode(GridPanel.FogMode.COMMAND_CENTER);
-            else gridPanel.setFogMode(GridPanel.FogMode.SELECTED_AGENT);
-        });
-        bar.add(fogCombo);
-
-        // 6. Reasoning overlay
-        reasoningToggle.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        reasoningToggle.addActionListener(e -> gridPanel.setReasoningOverlayEnabled(reasoningToggle.isSelected()));
-        bar.add(reasoningToggle);
-
-        // 7. Auto pause check
-        autoPauseCheck.setFont(new Font("SansSerif", Font.PLAIN, 10));
-        autoPauseCheck.setOpaque(false);
-        autoPauseCheck.addActionListener(e -> SimulationController.getInstance().setAutoPauseOnKeyEvents(autoPauseCheck.isSelected()));
-        bar.add(autoPauseCheck);
-
-        bar.addSeparator();
-
-        // 8. Guided demo mode
         guidedDemoBtn.setFont(new Font("SansSerif", Font.BOLD, 11));
         guidedDemoBtn.setBackground(new Color(243, 156, 18));
+        guidedDemoBtn.setForeground(Color.WHITE);
+        guidedDemoBtn.setFocusPainted(false);
         guidedDemoBtn.addActionListener(e -> launchGuidedDemo());
         bar.add(guidedDemoBtn);
 
-        // 9. Theme toggle (Dark / Light)
+        bar.addSeparator(new Dimension(10, 24));
+
+        // Group 3: Bascule Mode Simple / Expert
+        viewModeToggle.setFont(new Font("SansSerif", Font.BOLD, 11));
+        viewModeToggle.setBackground(new Color(39, 174, 96));
+        viewModeToggle.setForeground(Color.WHITE);
+        viewModeToggle.setFocusPainted(false);
+        viewModeToggle.addActionListener(e -> {
+            boolean simple = viewModeToggle.isSelected();
+            viewModeToggle.setText(simple ? "✨ Mode Simple" : "🔬 Mode Expert");
+            viewModeToggle.setBackground(simple ? new Color(39, 174, 96) : new Color(52, 73, 94));
+            sidePanel.setSimpleMode(simple);
+        });
+        bar.add(viewModeToggle);
+
+        // Group 4: Options Menu (regroupant les contrôles avancés pour ne pas encombrer)
+        optionsBtn.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        optionsBtn.setFocusPainted(false);
+        optionsBtn.addActionListener(e -> showOptionsMenu(optionsBtn));
+        bar.add(optionsBtn);
+
         themeToggle.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        themeToggle.setFocusPainted(false);
         themeToggle.addActionListener(e -> {
             boolean dark = themeToggle.isSelected();
-            themeToggle.setText(dark ? "🌙 Dark" : "☀️ Light");
+            themeToggle.setText(dark ? "🌙 Sombre" : "☀️ Clair");
             gridPanel.setDarkMode(dark);
         });
         bar.add(themeToggle);
 
-        // 10. Screenshot button
-        screenshotBtn.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        screenshotBtn.addActionListener(e -> takeScreenshot());
-        bar.add(screenshotBtn);
-
-        // 11. Help
         helpBtn.setFont(new Font("SansSerif", Font.BOLD, 11));
+        helpBtn.setFocusPainted(false);
         helpBtn.addActionListener(e -> showHelpGuide());
         bar.add(helpBtn);
 
         return bar;
+    }
+
+    private void showOptionsMenu(Component parent) {
+        JPopupMenu menu = new JPopupMenu();
+
+        JMenuItem fogTitle = new JMenuItem("--- Brouillard de Guerre ---");
+        fogTitle.setEnabled(false);
+        menu.add(fogTitle);
+
+        JMenuItem fogTruth = new JMenuItem("• Vue Complète (Réalité du terrain)");
+        fogTruth.addActionListener(e -> gridPanel.setFogMode(GridPanel.FogMode.GROUND_TRUTH));
+        menu.add(fogTruth);
+
+        JMenuItem fogCommand = new JMenuItem("• Vue Centre de Commandement");
+        fogCommand.addActionListener(e -> gridPanel.setFogMode(GridPanel.FogMode.COMMAND_CENTER));
+        menu.add(fogCommand);
+
+        JMenuItem fogAgent = new JMenuItem("• Vue Agent Sélectionné");
+        fogAgent.addActionListener(e -> gridPanel.setFogMode(GridPanel.FogMode.SELECTED_AGENT));
+        menu.add(fogAgent);
+
+        menu.addSeparator();
+
+        JCheckBoxMenuItem aStarItem = new JCheckBoxMenuItem("Tracé du raisonnement A* des sauveteurs", reasoningToggle.isSelected());
+        aStarItem.addActionListener(e -> {
+            reasoningToggle.setSelected(aStarItem.isSelected());
+            gridPanel.setReasoningOverlayEnabled(aStarItem.isSelected());
+        });
+        menu.add(aStarItem);
+
+        JCheckBoxMenuItem autoPauseItem = new JCheckBoxMenuItem("Pause automatique lors des alertes critiques", autoPauseCheck.isSelected());
+        autoPauseItem.addActionListener(e -> {
+            autoPauseCheck.setSelected(autoPauseItem.isSelected());
+            SimulationController.getInstance().setAutoPauseOnKeyEvents(autoPauseItem.isSelected());
+        });
+        menu.add(autoPauseItem);
+
+        menu.addSeparator();
+
+        JMenuItem snapItem = new JMenuItem("📷 Prendre une capture d'écran de la ville");
+        snapItem.addActionListener(e -> takeScreenshot());
+        menu.add(snapItem);
+
+        menu.show(parent, 0, parent.getHeight());
     }
 
     private JPanel createTimelineBar() {
@@ -255,8 +294,8 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
             }
         });
 
-        statusLineLabel.setFont(new Font("Monospaced", Font.BOLD, 11));
-        statusLineLabel.setForeground(new Color(44, 62, 80));
+        statusLineLabel.setFont(new Font("SansSerif", Font.PLAIN, 10));
+        statusLineLabel.setForeground(new Color(80, 85, 95));
 
         bar.add(timelineSlider, BorderLayout.NORTH);
         bar.add(statusLineLabel, BorderLayout.SOUTH);
@@ -264,25 +303,17 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
     }
 
     private JPanel createLegendPanel() {
-        JPanel legend = new JPanel(new GridLayout(2, 6, 8, 2));
+        JPanel legend = new JPanel(new FlowLayout(FlowLayout.CENTER, 14, 2));
         legend.setBorder(new EmptyBorder(3, 8, 3, 8));
         legend.setBackground(new Color(245, 247, 250));
 
-        // Row 1
-        legend.add(createLegendItem(new Color(39, 174, 96), "H1/H2 Hospital (Drop-off)"));
-        legend.add(createLegendItem(new Color(55, 58, 66), "Rubble / Wall (Blocked)"));
-        legend.add(createLegendItem(new Color(231, 76, 60), "Active Fire (Hazard)"));
-        legend.add(createLegendItem(new Color(80, 75, 72), "Ashes (Safe, Walkable)"));
-        legend.add(createLegendItem(new Color(243, 156, 18), "Warning Hatch (Imminent spread)"));
-        legend.add(createLegendItem(new Color(241, 196, 15), "Victim (Injured survivor)"));
-
-        // Row 2
-        legend.add(createLegendItem(new Color(231, 76, 60), "Victim Threatened (Nearby Fire !)"));
-        legend.add(createLegendItem(GridPanel.RESCUER_COLORS[0], "Rescuer 1 (BDI Truck)"));
-        legend.add(createLegendItem(GridPanel.RESCUER_COLORS[1], "Rescuer 2 (BDI Truck)"));
-        legend.add(createLegendItem(GridPanel.RESCUER_COLORS[2], "Rescuer 3 (BDI Truck)"));
-        legend.add(createLegendItem(GridPanel.DRONE_COLOR, "Drone (Reactive Scout)"));
-        legend.add(createLegendItem(new Color(41, 128, 185), "Dotted A* Path / Target"));
+        legend.add(createLegendItem(new Color(39, 174, 96), "🏥 Hôpitaux (Dépôt)"));
+        legend.add(createLegendItem(new Color(231, 76, 60), "🔥 Incendie actif"));
+        legend.add(createLegendItem(new Color(55, 58, 66), "🧱 Décombres"));
+        legend.add(createLegendItem(new Color(80, 75, 72), "💨 Cendres sûres"));
+        legend.add(createLegendItem(new Color(241, 196, 15), "👤 Survivants"));
+        legend.add(createLegendItem(GridPanel.RESCUER_COLORS[0], "🚒 Sauveteurs BDI"));
+        legend.add(createLegendItem(GridPanel.DRONE_COLOR, "🛸 Drones Scouts"));
 
         return legend;
     }
@@ -412,13 +443,13 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
             default: ms = 10;  desc = "Max Speed (10ms)"; break;
         }
         SimulationController.getInstance().setStepDelayMs(ms);
-        speedLabel.setText("Speed: " + desc);
+        speedLabel.setText("Vitesse: " + desc);
     }
 
     private void togglePlayPause() {
         SimulationController.getInstance().togglePause();
         boolean p = SimulationController.getInstance().isPaused();
-        pauseResumeBtn.setText(p ? "▶️ Resume" : "⏸️ Pause");
+        pauseResumeBtn.setText(p ? "▶️ Lecture" : "⏸️ Pause");
     }
 
     private void stepForward() {
@@ -603,10 +634,8 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
         timelineSlider.setMaximum(snapshot.maxTurns);
         timelineSlider.setValue(snapshot.turn);
 
-        Strategy strat = snapshot.strategy != null ? snapshot.strategy : Strategy.EXPLORE;
-        statusLineLabel.setText(String.format("Turn %d/%d | Rescued %d/%d | Lost %d/%d | Score %d | Strategy %s | Explored %.1f%%",
-                snapshot.turn, snapshot.maxTurns, snapshot.victimsRescued, snapshot.totalVictims,
-                snapshot.victimsLost, snapshot.totalVictims, snapshot.score, strat.name(), snapshot.mapExploredPercentage));
+        statusLineLabel.setText(String.format("⏪ Replay : Tour %d / %d (Glissez le curseur pour rejouer l'historique)",
+                snapshot.turn, snapshot.maxTurns));
     }
 
     private void showGameOverSummary(SimulationSnapshot snap) {

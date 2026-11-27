@@ -402,15 +402,15 @@ public class GridPanel extends JPanel {
                 break;
 
             case WALL:
-                // Rubble: textured diagonal hatch
-                g2.setColor(darkMode ? new Color(55, 58, 66) : new Color(160, 165, 175));
-                g2.fillRect(px, py, size, size);
-                g2.setColor(darkMode ? new Color(75, 80, 92) : new Color(130, 135, 145));
-                for (int i = -size; i < size * 2; i += 6) {
-                    g2.drawLine(px + i, py, px + i + size, py + size);
-                }
-                g2.setColor(darkMode ? new Color(35, 38, 44) : new Color(110, 115, 125));
-                g2.drawRect(px, py, size, size);
+                // Rubble / Wall: Clean modern stone block with subtle rounded border
+                g2.setColor(darkMode ? new Color(42, 46, 54) : new Color(160, 166, 176));
+                g2.fillRoundRect(px + 1, py + 1, size - 2, size - 2, 4, 4);
+                g2.setColor(darkMode ? new Color(58, 63, 74) : new Color(185, 190, 200));
+                g2.drawRoundRect(px + 1, py + 1, size - 2, size - 2, 4, 4);
+                // Subtle central rubble icon or stone marker
+                g2.setColor(darkMode ? new Color(68, 74, 86) : new Color(140, 146, 156));
+                int rw = Math.max(3, size / 3);
+                g2.fillRoundRect(px + size / 2 - rw / 2, py + size / 2 - rw / 2, rw, rw, 2, 2);
                 break;
 
             case HOSPITAL:
@@ -468,11 +468,12 @@ public class GridPanel extends JPanel {
     }
 
     private void drawWarningHatch(Graphics2D g2, int px, int py, int size) {
-        g2.setColor(new Color(243, 156, 18, 120)); // Semi-transparent Warning Orange
+        g2.setColor(new Color(243, 156, 18, 45)); // Soft glowing amber tint
+        g2.fillRect(px + 1, py + 1, size - 2, size - 2);
+        g2.setColor(new Color(243, 156, 18, 180));
         Stroke old = g2.getStroke();
-        g2.setStroke(new BasicStroke(2.0f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL, 0, new float[]{3, 3}, 0));
-        g2.drawRect(px + 1, py + 1, size - 2, size - 2);
-        g2.drawLine(px, py + size, px + size, py);
+        g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL, 0, new float[]{4, 4}, 0));
+        g2.drawRoundRect(px + 1, py + 1, size - 2, size - 2, 4, 4);
         g2.setStroke(old);
     }
 
