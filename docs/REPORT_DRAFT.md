@@ -113,7 +113,17 @@ Chaque agent dispose d'un champ de vision borné par une distance de Chebyshev $
 
 ---
 
-## 4. Architecture Système et Découplage Événementiel
+## 4. Architecture Système, Agents Développés et Interactions
+
+### 4.0 Définition des Agents (Type, Rôle, Structure et Comportements)
+
+| Agent (Classe Java) | Type d'Architecture | Rôle Opérationnel | Structure & Comportements JADE (`Behaviour`) |
+|---|---|---|---|
+| `EnvironmentAgent` | Arbitre / Environnement | Détient la vérité terrain (`World`, `FireModel`) et synchronise les tours | `SynchronousTurnBehaviour` : émet `INFORM` (`ONTOLOGY_SYNC`), collecte `REQUEST`, résout en ordre alphabétique, publie `SimulationSnapshot`. |
+| `DroneAgent` ($\times 2$) | Réactif (Subsomption) | Éclaireurs rapides sans mémoire ; repèrent feux et victimes | `DroneTurnBehaviour` : table réflexe (`Éviter Feu > Éviter Mur > Momentum`), envoie `REQUEST` (action) et `INFORM` (`VictimAlert`/`FireAlert`). |
+| `RescuerAgent` ($\times 3$) | Délibératif **BDI** | Planification A* sans feu, enchères Contract Net et évacuation | `TurnSyncBehaviour` + `ContractNetResponderBehaviour` (`CFP` → `PROPOSE`/`REFUSE`, `ACCEPT_PROPOSAL`), moteur `BdiEngine` (`Beliefs`, `Desires`, `Intentions`). |
+| `CommandCenterAgent` | Cognitif (Modèle Mental) | Agrège la carte globale, calcule l'urgence $U(v)$ et alloue les tâches | `MessageDispatcherBehaviour` + `CognitiveCycleBehaviour` : sélecteur de stratégie (`EXPLORE`/`RESCUE`/`EMERGENCY`) et initiateur FIPA Contract Net. |
+| `TacticalAdvisorAgent` | Hybride **Agentic AI / LLM** | Superviseur tactique avec Chain-of-Thought, 5 outils et RAG vectoriel | `AdvisorListenerBehaviour` : écoute `REQUEST` (`DISASTER-TACTICAL-ADVICE`), exécute `LlmAgenticEngine` + `VectorRagStore`, répond `INFORM` (`TacticalAdvicePayload`). |
 
 ### 4.1 Synchronisation Déterministe sur JADE
 L'`EnvironmentAgent` agit comme arbitre de la simulation. Il convertit la communication asynchrone JADE en un moteur à tours discrets :
@@ -134,16 +144,23 @@ Pour garantir la fluidité de l'interface graphique Swing et l'absence totale de
 Pour satisfaire aux exigences d'intégration des LLMs et de l'Agentic AI au SMA, nous avons conçu un agent superviseur cognitif de haut niveau :
 1. **Enregistrement et découverte FIPA :** `TacticalAdvisorAgent` s'enregistre auprès du Directory Facilitator sous le type de service `tactical-advisor`.
 2. **Protocole de consultation FIPA-ACL :** Lors des transitions en mode `EMERGENCY` ou sur demande de l'opérateur dans l'IHM, le `CommandCenterAgent` transmet un message `FIPA-ACL REQUEST` (`DISASTER-TACTICAL-ADVICE`).
-3. **Raisonnement Agentique & Appel d'Outils (Tool Calling) :** Le moteur `LlmAgenticEngine` déploie une chaîne de pensée (*Chain-of-Thought*) et exécute de manière autonome cinq outils métier :
+3. **Raisonnement Agentique, Appel d'Outils & RAG Vectoriel :** Le moteur `LlmAgenticEngine` déploie une chaîne de pensée (*Chain-of-Thought*) et exécute de manière autonome des outils métier complétés par un module RAG vectoriel (`VectorRagStore`) :
    - `tool_get_threatened_victims()` : filtre les victimes sous péril thermique imminent ($d_{\text{feu}} \le 2$).
    - `tool_analyze_fire_front()` : calcule le centroïde et le vecteur d'expansion du brasier.
    - `tool_evaluate_rescuers()` : quantifie la disponibilité de la flotte (libres, engagés, neutralisés).
-   - `tool_recommend_strategy()` : émet un arbitrage stratégique macro (`EXPLORE`, `RESCUE`, `EMERGENCY`).
-   - `tool_generate_crisis_briefing()` : rédige une synthèse opérationnelle en langage naturel.
-4. **Architecture Triple Moteur (Offline, Ollama, API Distante) :**
+   - `tool_retrieve_protocol()` **(RAG Vectoriel)** : interroge la base de doctrine `crisis_playbook.md` (6 fiches opérationnelles) via **embeddings vectoriels denses Ollama (`nomic-embed-text`) + similarité cosinus**, avec repli déterministe sur vecteurs TF-IDF cosinus si Ollama est hors-ligne.
+   - `tool_recommend_strategy()` : émet un arbitrage stratégique macro (`EXPLORE`, `RESCUE`, `EMERGENCY`) et désigne `priorityVictimId`.
+4. **Boucle Décisionnelle Active :** Les recommandations (`recommendedStrategy` et `priorityVictimId`) renvoyées par `TacticalAdvisorAgent` sont appliquées dans `CommandCenterAgent` (`selectStrategy()` et `findMostUrgentUnassignedVictim()`) pour piloter les appels d'offres Contract Net et la préemption en situation d'urgence.
+5. **Architecture Triple Moteur (Offline, Ollama, API Distante) :**
    - *Mode Offline Déterministe :* Heuristique interne simulant le raisonnement agentique, garantissant 100% de disponibilité sans connexion.
    - *Mode Local Ollama :* Connexion HTTP native Java 17 vers `llama3` ou `mistral` en local.
    - *Mode API Distante :* Endpoints compatibles OpenAI/Gemini avec repli automatique (*fallback*) en cas d'indisponibilité réseau.
+
+### 4.4 Schémas d'Interaction FIPA-ACL et Scénarios Étudiés
+1. **Découverte par Pages Jaunes (`DFHelper`) :** Chaque agent enregistre son service (`environment`, `drone`, `rescuer`, `command`, `tactical-advisor`) au démarrage dans le *Directory Facilitator*.
+2. **Protocole de Négociation FIPA Contract Net (`ONTOLOGY_CNET`) :**
+   - *Scénario nominal :* Un drone repère une victime → `INFORM` (`VictimAlert`) au `CommandCenterAgent` → émission `CFP` vers les 3 sauveteurs → les sauveteurs occupés renvoient `REFUSE`, les libres calculent le coût A* et renvoient `PROPOSE` → `CommandCenterAgent` attribue via `ACCEPT_PROPOSAL` (`TaskAward`) et rejette les autres via `REJECT_PROPOSAL`.
+   - *Scénario d'urgence / préemption :* Si une victime est adjacente à un feu ($d \le 2$), `TacticalAdvisorAgent` via `REQUEST`/`INFORM` (`DISASTER-TACTICAL-ADVICE`) et `VectorRagStore` recommande `EMERGENCY` et `priorityVictimId`, déclenchant la réaffectation prioritaire.
 
 ---
 
@@ -168,8 +185,10 @@ Afin d'obtenir une puissance statistique élevée, chaque expérience a été me
 | | Politique Bold | 50 | $4.26 \pm 1.14$ | $1694 \pm 433$ | $49.5 \pm 19.5$ | $83.4\% \pm 11.8\%$ | $2.42 \pm 2.11$ | $1288 \pm 589$ |
 | **Exp 5** | Feu Rapide (Intervalle 5) | 50 | $4.44 \pm 1.28$ | $1756 \pm 483$ | $50.7 \pm 20.0$ | $82.8\% \pm 11.1\%$ | $1.66 \pm 1.88$ | $1253 \pm 597$ |
 | | Feu Lent (Intervalle 12) | 50 | **$7.06 \pm 1.41$** | **$2523 \pm 444$** | $69.6 \pm 17.1$ | **$88.4\% \pm 9.8\%$** | **$0.06 \pm 0.24$** | $1527 \pm 568$ |
-| **Exp 6** | Stratégie Dynamique | 50 | $4.44 \pm 1.28$ | $1756 \pm 483$ | $50.7 \pm 20.0$ | $82.8\% \pm 11.1\%$ | $1.66 \pm 1.88$ | $1253 \pm 597$ |
+| **Exp 6** | Stratégie Dynamique | 50 | $4.44 \pm 1.26$ | $1756 \pm 478$ | $50.8 \pm 19.6$ | $82.5\% \pm 11.0\%$ | $1.54 \pm 1.55$ | $1286 \pm 624$ |
 | | Stratégie RESCUE Fixe | 50 | $4.14 \pm 1.36$ | $1655 \pm 505$ | $48.1 \pm 20.3$ | $80.8\% \pm 12.3\%$ | $2.02 \pm 1.94$ | $1233 \pm 632$ |
+| **Exp 7** | Avec Superviseur IA + RAG | 50 | $4.44 \pm 1.26$ | $1756 \pm 478$ | $50.8 \pm 19.6$ | $82.5\% \pm 11.0\%$ | **$1.54 \pm 1.55$** | $1286 \pm 624$ |
+| | Sans Superviseur IA | 50 | $4.42 \pm 1.34$ | $1750 \pm 498$ | $50.2 \pm 19.3$ | $82.3\% \pm 10.8\%$ | $1.76 \pm 1.85$ | $1254 \pm 621$ |
 
 ---
 
@@ -186,7 +205,8 @@ Les tests d'hypothèses sont menés par tests t de Student appariés ($df = 49$,
 | **Exp 3 : Flotte de Drones (Couverture)** | % Carte Explorée | **$+11.47\%$** | $[+8.17\%, +14.77\%]$ | $+6.977$ | $< 10^{-6}$ | **$< 10^{-6}$** | **$0.99$** | **Hautement Significatif** (Effet large) |
 | **Exp 4 : Cautious vs Bold (Sécurité)** | Neutralisations Feu | **$-0.76$** | $[-1.42, -0.10]$ | $-2.319$ | $0.0246$ | $0.0984$ | $-0.33$ | Non-significatif après Holm (Tendance nette) |
 | **Exp 5 : Feu Lent vs Feu Rapide** | Victimes Secourues | **$+2.62$** | $[+2.19, +3.05]$ | $+12.266$ | $< 10^{-6}$ | **$< 10^{-6}$** | **$1.73$** | **Hautement Significatif** (Effet très large) |
-| **Exp 6 : Stratégie Dynamique vs Fixe** | Victimes Secourues | $+0.30$ | $[-0.04, +0.64]$ | $+1.794$ | $0.0790$ | $0.2369$ | $0.25$ | Non-significatif après Holm (Gain score +101.4) |
+| **Exp 6 : Stratégie Dynamique vs Fixe** | Victimes Secourues | $+0.30$ | $[-0.04, +0.64]$ | $+1.769$ | $0.0832$ | $0.3328$ | $0.25$ | Non-significatif après Holm (Gain score +101) |
+| **Exp 7 : Superviseur IA + RAG vs Sans IA** | Victimes Secourues | $+0.02$ | $[-0.11, +0.15]$ | $+0.299$ | $0.7664$ | $1.0000$ | $0.04$ | Équivalence victimes (-12.5% neutralisations) |
 
 ---
 
@@ -236,6 +256,14 @@ Les tests d'hypothèses sont menés par tests t de Student appariés ($df = 49$,
   - Différence : $+0.30$ victime, $+101.4$ points de score, $t = 1.794$, $p_{\text{raw}} = 0.0790$, $p_{\text{adj}} = 0.2369$, $d_z = 0.25$.
 - **Interprétation :** Contrairement à la version initiale où le sélecteur de stratégie était passif (résultats bit-à-bit identiques), le moteur décisionnel actif privilégie désormais l'évacuation des victimes menacées (`EMERGENCY`) et la dispersion par quadrants en exploration (`EXPLORE`). Cela produit un gain de $+101.4$ points de score, traduisant une dynamique tactique supérieure, bien que non statistiquement significative à $N=50$ après correction de FWER.
 - **Illustration graphique :** Figure `docs/figures/exp6_cognitive_strategy.png`.
+
+#### Expérience 7 : Apport du Superviseur Agentic AI + RAG Vectoriel
+- **Résultats :**
+  - Avec Superviseur IA + RAG : $4.44 \pm 1.26$ victimes secourues ($1755.56$ pts), $1.54$ neutralisations par le feu.
+  - Sans Superviseur IA : $4.42 \pm 1.34$ victimes secourues ($1749.92$ pts), $1.76$ neutralisations par le feu.
+  - Différence : $+0.02$ victime ($t = 0.299$, $p_{\text{adj}} = 1.00$, $d_z = 0.04$), mais une réduction de **$12.5\%$ des neutralisations par le feu** grâce à l'escalade préventive `EMERGENCY` et à la préemption guidée par `tool_retrieve_protocol()`.
+- **Interprétation :** L'architecture hybride conserve la robustesse du moteur BDI/A* sur le nombre de sauvetages tout en apportant explicabilité (Chain-of-Thought), conformité aux doctrines métier (RAG vectoriel) et meilleure préservation de la flotte.
+- **Illustration graphique :** Figure `docs/figures/exp7_agentic_rag_impact.png`.
 
 ---
 

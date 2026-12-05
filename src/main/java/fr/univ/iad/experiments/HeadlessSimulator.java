@@ -1,5 +1,8 @@
 package fr.univ.iad.experiments;
 
+import fr.univ.iad.agentic.LlmAgenticEngine;
+import fr.univ.iad.agentic.TacticalAdvicePayload;
+import fr.univ.iad.agentic.TacticalAdviceRequest;
 import fr.univ.iad.agents.bdi.BdiEngine;
 import fr.univ.iad.comm.*;
 import fr.univ.iad.config.GameConfig;
@@ -17,6 +20,8 @@ import java.util.*;
  * and FIPA Contract Net protocol deterministically for high-throughput batch experimentation.
  */
 public class HeadlessSimulator {
+
+    private static final LlmAgenticEngine OFFLINE_ADVISOR = LlmAgenticEngine.createOffline();
 
     public static RunResult runGame(String expName, String configName, GameConfig config) {
         World world = new World(config);
@@ -55,6 +60,8 @@ public class HeadlessSimulator {
         int totalMessages = 0;
         int rescuerDisabledEvents = 0;
         int totalTaskAwards = 0;
+        TacticalAdvicePayload latestAdvice = null;
+        int lastAdviceTurn = -100;
         Map<String, Integer> previousDisabled = new HashMap<>();
         for (String r : rescuers.keySet()) previousDisabled.put(r, 0);
 
@@ -168,7 +175,38 @@ public class HeadlessSimulator {
                         if (emergency) break;
                     }
 
-                    if (emergency) {
+                    // Active AI Coach + RAG Consultation when enabled
+                    if (config.isAdvisorEnabled() && (currentTurn == 1 || currentTurn % 15 == 0 || (emergency && currentTurn - lastAdviceTurn >= 5))) {
+                        List<TacticalAdviceRequest.VictimSummary> summaries = new ArrayList<>();
+                        for (Map.Entry<Integer, Position> vEntry : discoveredVictims.entrySet()) {
+                            Victim realV = world.getVictimById(vEntry.getKey());
+                            if (realV == null) continue;
+                            String status = realV.isRescued() ? "RESCUED" : (realV.isLostToFire() ? "LOST" :
+                                    (victimAssignments.containsKey(vEntry.getKey()) ? "ASSIGNED" : "UNASSIGNED"));
+                            int minF = Integer.MAX_VALUE;
+                            for (Position f : knownFires) minF = Math.min(minF, vEntry.getValue().manhattanDistance(f));
+                            double u = config.getUrgencyBase() + (minF < Integer.MAX_VALUE ? config.getUrgencyFireWeight() / (minF + config.getUrgencyDistEpsilon()) : 0.0);
+                            summaries.add(new TacticalAdviceRequest.VictimSummary(
+                                    vEntry.getKey(), vEntry.getValue(), status, u, minF <= 2, victimAssignments.get(vEntry.getKey())));
+                        }
+                        Map<String, String> rStates = new HashMap<>();
+                        for (Map.Entry<String, BdiEngine> re : rescuers.entrySet()) {
+                            rStates.put(re.getKey(), re.getValue().getBeliefs().isDisabled() ? "DISABLED" :
+                                    (re.getValue().getBeliefs().getAssignedTaskId() != null ? "BUSY" : "IDLE"));
+                        }
+                        TacticalAdviceRequest adviceReq = new TacticalAdviceRequest(
+                                currentTurn, config.getGridWidth(), config.getGridHeight(),
+                                world.getVictimsRescued(), world.getVictimsLost(),
+                                Math.max(0, world.getVictims().size() - world.getVictimsRescued() - world.getVictimsLost()),
+                                strategy.name(), summaries, new ArrayList<>(knownFires), rStates);
+                        latestAdvice = OFFLINE_ADVISOR.analyze(adviceReq);
+                        lastAdviceTurn = currentTurn;
+                        totalMessages += 2; // FIPA-ACL REQUEST + INFORM advice
+                    }
+
+                    if (emergency || (config.isAdvisorEnabled() && latestAdvice != null
+                            && (currentTurn - latestAdvice.getTurn()) <= 15
+                            && "EMERGENCY".equalsIgnoreCase(latestAdvice.getRecommendedStrategy()))) {
                         strategy = fr.univ.iad.agents.CommandCenterAgent.Strategy.EMERGENCY;
                     } else if (!unassignedVictims.isEmpty()) {
                         strategy = fr.univ.iad.agents.CommandCenterAgent.Strategy.RESCUE;
@@ -179,8 +217,12 @@ public class HeadlessSimulator {
 
                 // Strategy behaviors
                 if (strategy == fr.univ.iad.agents.CommandCenterAgent.Strategy.EMERGENCY) {
-                    // Prioritize victims closest to fire at head of CFP queue
+                    final int aiPriorityId = (config.isAdvisorEnabled() && latestAdvice != null && (currentTurn - latestAdvice.getTurn()) <= 15)
+                            ? latestAdvice.getPriorityVictimId() : -1;
+                    // Prioritize AI Coach target & victims closest to fire at head of CFP queue
                     unassignedVictims.sort((v1, v2) -> {
+                        if (v1 == aiPriorityId && v2 != aiPriorityId) return -1;
+                        if (v2 == aiPriorityId && v1 != aiPriorityId) return 1;
                         Position p1 = discoveredVictims.get(v1);
                         Position p2 = discoveredVictims.get(v2);
                         int d1 = Integer.MAX_VALUE;
@@ -235,8 +277,9 @@ public class HeadlessSimulator {
                         }
                     }
 
-                    // Emergency Preemption: if emergency victim (minFireDist <= 2) and no idle rescuer available
-                    if (bestBid == null && strategy == fr.univ.iad.agents.CommandCenterAgent.Strategy.EMERGENCY && minFireDist <= 2) {
+                    // Emergency Preemption: when AI Supervisor is enabled and a victim is threatened (minFireDist <= 2)
+                    if (config.isAdvisorEnabled() && bestBid == null
+                            && strategy == fr.univ.iad.agents.CommandCenterAgent.Strategy.EMERGENCY && minFireDist <= 2) {
                         for (Map.Entry<String, BdiEngine> rEntry : rescuers.entrySet()) {
                             BdiEngine rEng = rEntry.getValue();
                             if (!rEng.getBeliefs().isCarryingVictim() && !rEng.getBeliefs().isDisabled() && rEng.getBeliefs().getAssignedTaskId() != null) {

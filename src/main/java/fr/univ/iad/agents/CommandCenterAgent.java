@@ -7,6 +7,7 @@ import fr.univ.iad.config.GameConfig;
 import fr.univ.iad.core.Cell;
 import fr.univ.iad.core.CellType;
 import fr.univ.iad.core.Position;
+import fr.univ.iad.core.SimulationController;
 import fr.univ.iad.core.Victim;
 import fr.univ.iad.core.World.PerceptionData;
 import jade.core.AID;
@@ -292,6 +293,11 @@ public class CommandCenterAgent extends Agent {
     private class CognitiveCycleBehaviour extends CyclicBehaviour {
         @Override
         public void action() {
+            if (SimulationController.getInstance().isPaused()) {
+                block(100);
+                return;
+            }
+
             // Check Contract Net deadline
             if (negotiationInProgress && (System.currentTimeMillis() >= cfpDeadline || receivedBids.size() >= respondersContacted.size())) {
                 finalizeContractNet();
@@ -411,7 +417,7 @@ public class CommandCenterAgent extends Agent {
             return new StrategySelectionResult(Strategy.RESCUE, "Ablation mode: Fixed RESCUE strategy");
         }
 
-        // Condition for EMERGENCY: any unrescued victim has fire within distance <= 2
+        // Condition for EMERGENCY: any unrescued victim has fire within distance <= 2 (or AI Coach escalation)
         for (KnownVictim kv : knownVictims.values()) {
             if (!"RESCUED".equals(kv.status) && !"LOST".equals(kv.status)) {
                 for (Position f : knownFires.keySet()) {
@@ -419,6 +425,13 @@ public class CommandCenterAgent extends Agent {
                         return new StrategySelectionResult(Strategy.EMERGENCY, "Fire within 2 tiles of Victim #" + kv.id);
                     }
                 }
+            }
+        }
+        if (latestAdvice != null && (currentTurn - latestAdvice.getTurn()) <= 15
+                && "EMERGENCY".equalsIgnoreCase(latestAdvice.getRecommendedStrategy())) {
+            KnownVictim advised = knownVictims.get(latestAdvice.getPriorityVictimId());
+            if (advised != null && !"RESCUED".equals(advised.status) && !"LOST".equals(advised.status)) {
+                return new StrategySelectionResult(Strategy.EMERGENCY, "AI Coach + RAG escalated Victim #" + advised.id);
             }
         }
 
@@ -436,6 +449,15 @@ public class CommandCenterAgent extends Agent {
     }
 
     private KnownVictim findMostUrgentUnassignedVictim() {
+        if (latestAdvice != null && (currentTurn - latestAdvice.getTurn()) <= 15
+                && latestAdvice.getPriorityVictimId() > 0) {
+            KnownVictim advised = knownVictims.get(latestAdvice.getPriorityVictimId());
+            if (advised != null && "UNASSIGNED".equals(advised.status)
+                    && currentTurn >= advised.cooldownUntilTurn && advised.retries <= maxRetries) {
+                return advised;
+            }
+        }
+
         KnownVictim top = null;
         double maxUrgency = -1.0;
 

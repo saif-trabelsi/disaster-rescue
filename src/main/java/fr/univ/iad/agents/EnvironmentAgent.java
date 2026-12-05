@@ -133,6 +133,7 @@ public class EnvironmentAgent extends Agent {
         private int step = 0;
         private final Map<String, ActionPayload> turnActions = new HashMap<>();
         private long waitDeadline = 0;
+        private long lastStepTimestamp = 0;
 
         @Override
         public void action() {
@@ -162,25 +163,22 @@ public class EnvironmentAgent extends Agent {
                         return;
                     }
 
-                    // Respect GUI pause/single-step controls
-                    try {
-                        SimulationController.getInstance().waitIfPaused();
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
+                    // Non-blocking pause / single-step / responsive speed check
+                    SimulationController ctrl = SimulationController.getInstance();
+                    if (!ctrl.consumeSingleStepIfReady()) {
+                        block(60);
                         return;
                     }
 
-                    // Step delay for GUI visualization
                     if (!config.isHeadless()) {
-                        int delay = SimulationController.getInstance().getStepDelayMs();
-                        if (delay > 0) {
-                            try {
-                                Thread.sleep(delay);
-                            } catch (InterruptedException e) {
-                                Thread.currentThread().interrupt();
-                            }
+                        long delay = ctrl.getStepDelayMs();
+                        long elapsed = System.currentTimeMillis() - lastStepTimestamp;
+                        if (delay > 0 && elapsed < delay) {
+                            block(Math.min(50, delay - elapsed));
+                            return;
                         }
                     }
+                    lastStepTimestamp = System.currentTimeMillis();
 
                     // Broadcast perception to all agents
                     broadcastPerception();

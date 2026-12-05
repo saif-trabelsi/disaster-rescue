@@ -31,6 +31,7 @@ public class ChartMaker {
         generateExp4Chart(groupedResults, outputDir + "/exp4_reconsideration_policy.png");
         generateExp5Chart(groupedResults, outputDir + "/exp5_fire_sensitivity.png");
         generateExp6Chart(groupedResults, outputDir + "/exp6_cognitive_strategy.png");
+        generateExp7Chart(groupedResults, outputDir + "/exp7_agentic_rag_impact.png");
     }
 
     private static void stylePlot(JFreeChart chart) {
@@ -212,6 +213,31 @@ public class ChartMaker {
         JFreeChart chart = ChartFactory.createBarChart(
                 "Experiment 6: Cognitive Strategy Selector (Dynamic vs Fixed)",
                 "Command Center Strategy", "Value", dataset,
+                PlotOrientation.VERTICAL, true, true, false
+        );
+        stylePlot(chart);
+        saveChart(chart, outputPath, 800, 500);
+    }
+
+    public static void generateExp7Chart(Map<String, List<RunResult>> groups, String outputPath) {
+        DefaultCategoryDataset dataset = new DefaultCategoryDataset();
+        List<RunResult> withAi = groups.get("Exp7_With_AI_RAG");
+        List<RunResult> noAi = groups.get("Exp7_No_AI_Advisor");
+
+        if (withAi != null && noAi != null) {
+            CsvExporter.AggregateStats sWith = new CsvExporter.AggregateStats("With AI+RAG", withAi);
+            CsvExporter.AggregateStats sNo = new CsvExporter.AggregateStats("Without AI", noAi);
+
+            dataset.addValue(sWith.meanRescued, "Victims Rescued (Mean)", "With AI Supervisor + Vector RAG");
+            dataset.addValue(sNo.meanRescued, "Victims Rescued (Mean)", "Without AI Supervisor");
+
+            dataset.addValue(sWith.meanScore / 400.0, "Score (x400)", "With AI Supervisor + Vector RAG");
+            dataset.addValue(sNo.meanScore / 400.0, "Score (x400)", "Without AI Supervisor");
+        }
+
+        JFreeChart chart = ChartFactory.createBarChart(
+                "Experiment 7: Impact of Agentic AI Supervisor & Vector RAG",
+                "Supervision Mode", "Performance Value", dataset,
                 PlotOrientation.VERTICAL, true, true, false
         );
         stylePlot(chart);

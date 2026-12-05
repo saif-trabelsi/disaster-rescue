@@ -41,28 +41,31 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
     private final GameConfig config;
     private final GridPanel gridPanel;
     private final SidePanel sidePanel;
+    private final HospitalWindow hospital1Window = new HospitalWindow(0);
+    private final HospitalWindow hospital2Window = new HospitalWindow(1);
+    private final TeamWindow teamWindow = new TeamWindow();
 
     // Controls
-    private final JButton pauseResumeBtn = new JButton("⏸️ Pause");
-    private final JButton stepBtn = new JButton("⏭️ Pas (+1)");
-    private final JButton stepBackBtn = new JButton("⏮️ (-1)");
+    private final JButton pauseResumeBtn = new JButton("Pause");
+    private final JButton stepBtn = new JButton("Pas +1");
+    private final JButton stepBackBtn = new JButton("Précédent");
     private final JSlider speedSlider = new JSlider(1, 6, 3);
-    private final JLabel speedLabel = new JLabel("Vitesse: 1.0x");
+    private final JLabel speedLabel = new JLabel("1.0x (900ms)");
     private final JTextField seedField = new JTextField("42", 4);
-    private final JButton restartBtn = new JButton("🔄 Relancer");
-    private final JToggleButton viewModeToggle = new JToggleButton("✨ Mode Simple", true);
+    private final JButton restartBtn = new JButton("Relancer");
+    private final JToggleButton viewModeToggle = new JToggleButton("Mode simple", true);
     private final JComboBox<String> fogCombo = new JComboBox<>(new String[]{"Vue Complète (Réalité)", "Vue Command Center", "Vue Agent Sélectionné"});
-    private final JToggleButton reasoningToggle = new JToggleButton("Tracé Raisonnement A*", true);
+    private final JToggleButton reasoningToggle = new JToggleButton("Tracé A*", true);
     private final JCheckBox autoPauseCheck = new JCheckBox("Pause sur événements clés", false);
-    private final JToggleButton themeToggle = new JToggleButton("🌙 Sombre", true);
-    private final JButton guidedDemoBtn = new JButton("🎬 Démo Guidée");
-    private final JButton optionsBtn = new JButton("⚙️ Options");
-    private final JButton helpBtn = new JButton("❓ Aide");
-    private final JButton screenshotBtn = new JButton("📷 Capture");
+    private final JToggleButton themeToggle = new JToggleButton("Thème sombre", true);
+    private final JButton guidedDemoBtn = new JButton("Démo guidée");
+    private final JButton optionsBtn = new JButton("Options");
+    private final JButton helpBtn = new JButton("Aide");
+    private final JButton screenshotBtn = new JButton("Capture");
 
     // Bottom Bar
     private final JSlider timelineSlider = new JSlider(0, 200, 0);
-    private final JLabel statusLineLabel = new JLabel("Turn 0/200 | Rescued 0/9 | Lost 0/9 | Score 0 | Strategy EXPLORE | Explored 0.0%");
+    private final JLabel statusLineLabel = new JLabel("Tour 0 / 200  |  Glissez le curseur pour rejouer un tour");
 
     // Tabs
     private final JTabbedPane tabbedPane = new JTabbedPane();
@@ -78,14 +81,16 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
     private SimulationSnapshot latestSnapshot;
 
     public MainWindow(GameConfig config) {
-        super("Disaster Rescue - Multi-Agent System (JADE Platform)");
+        super("Disaster Rescue — Poste de Commandement Multi-Agent (JADE)");
+        UiTheme.installDefaults();
         this.config = config;
 
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(1360, 840);
-        setMinimumSize(new Dimension(1024, 768));
+        setSize(1380, 860);
+        setMinimumSize(new Dimension(1080, 760));
         setLocationRelativeTo(null);
         setLayout(new BorderLayout());
+        getContentPane().setBackground(UiTheme.BG_VOID);
 
         this.gridPanel = new GridPanel();
         this.sidePanel = new SidePanel();
@@ -93,19 +98,15 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
         // Connect selection between grid and side panel
         gridPanel.setSelectionListener(new GridPanel.SelectionListener() {
             @Override
-            public void onAgentSelected(String agentName) {
-                // Focus agent
-            }
-
+            public void onAgentSelected(String agentName) { }
             @Override
-            public void onVictimSelected(int victimId) {
-                // Focus victim
-            }
+            public void onVictimSelected(int victimId) { }
         });
         sidePanel.setVictimSelectCallback(victimId -> gridPanel.setSelectedVictim(victimId));
 
         // Tab 1: Live Mission
-        JPanel liveMissionPanel = new JPanel(new BorderLayout(4, 4));
+        JPanel liveMissionPanel = new JPanel(new BorderLayout(0, 0));
+        liveMissionPanel.setBackground(UiTheme.BG_VOID);
         liveMissionPanel.add(gridPanel, BorderLayout.CENTER);
         liveMissionPanel.add(sidePanel, BorderLayout.EAST);
 
@@ -115,20 +116,25 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
         // Tab 3: Batch Experiments
         createExperimentsTab();
 
-        tabbedPane.addTab("🗺️ Live Mission", liveMissionPanel);
-        tabbedPane.addTab("📈 Live Metrics (Real-Time)", liveMetricsPanel);
-        tabbedPane.addTab("🔬 Batch Experiments & Stats", experimentsTabPanel);
+        tabbedPane.setFont(UiTheme.FONT_UI_BOLD);
+        tabbedPane.setBackground(UiTheme.BG_SURFACE);
+        tabbedPane.setForeground(UiTheme.TEXT_PRIMARY);
+        tabbedPane.addTab("Mission en direct", liveMissionPanel);
+        tabbedPane.addTab("Métriques temps réel", liveMetricsPanel);
+        tabbedPane.addTab("Expériences (Exp 1-7)", experimentsTabPanel);
 
         // North Panel: Toolbar + Controls
         JPanel northPanel = new JPanel(new BorderLayout());
+        northPanel.setBackground(UiTheme.BG_SURFACE);
         northPanel.add(createTopToolBar(), BorderLayout.NORTH);
         add(northPanel, BorderLayout.NORTH);
 
         // Center Panel: Tabs
         add(tabbedPane, BorderLayout.CENTER);
 
-        // South Panel: Timeline Scrubber + Status + 2-Row Compact Legend
+        // South Panel: Timeline Scrubber + Status + Compact Legend
         JPanel southPanel = new JPanel(new BorderLayout());
+        southPanel.setBackground(UiTheme.BG_SURFACE);
         southPanel.add(createTimelineBar(), BorderLayout.NORTH);
         southPanel.add(createLegendPanel(), BorderLayout.SOUTH);
         add(southPanel, BorderLayout.SOUTH);
@@ -141,93 +147,85 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
 
         // Initialize values
         seedField.setText(String.valueOf(config.getSeed()));
+        updateSpeedFromSlider();
+
+        // Open separate live monitoring windows
+        hospital1Window.setLocation(40, 40);
+        hospital2Window.setLocation(40, 540);
+        teamWindow.setLocation(480, 40);
+        hospital1Window.setVisible(true);
+        hospital2Window.setVisible(true);
+        teamWindow.setVisible(true);
     }
 
     private JToolBar createTopToolBar() {
         JToolBar bar = new JToolBar();
         bar.setFloatable(false);
-        bar.setLayout(new FlowLayout(FlowLayout.LEFT, 8, 4));
-        bar.setBackground(new Color(238, 241, 246));
-        bar.setBorder(new EmptyBorder(4, 8, 4, 8));
+        bar.setLayout(new BorderLayout(12, 0));
+        bar.setBackground(UiTheme.BG_SURFACE);
+        bar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, UiTheme.BORDER_SUBTLE),
+                new EmptyBorder(6, 12, 6, 12)
+        ));
 
-        // Group 1: Contrôles de Simulation
-        pauseResumeBtn.setFont(new Font("SansSerif", Font.BOLD, 12));
-        pauseResumeBtn.setBackground(new Color(41, 128, 185));
-        pauseResumeBtn.setForeground(Color.WHITE);
-        pauseResumeBtn.setFocusPainted(false);
+        JPanel leftGroup = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        leftGroup.setOpaque(false);
+
+        JLabel brandLbl = new JLabel("DISASTER RESCUE");
+        brandLbl.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        brandLbl.setForeground(UiTheme.ACCENT_CYAN);
+        brandLbl.setBorder(new EmptyBorder(0, 0, 0, 10));
+        leftGroup.add(brandLbl);
+
+        UiTheme.styleButton(pauseResumeBtn, UiTheme.ACCENT_BLUE, Color.WHITE);
         pauseResumeBtn.addActionListener(e -> togglePlayPause());
-        bar.add(pauseResumeBtn);
+        leftGroup.add(pauseResumeBtn);
 
-        stepBtn.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        stepBtn.setFocusPainted(false);
+        UiTheme.styleGhostButton(stepBtn);
         stepBtn.addActionListener(e -> stepForward());
-        bar.add(stepBtn);
+        leftGroup.add(stepBtn);
 
-        restartBtn.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        restartBtn.setFocusPainted(false);
+        UiTheme.styleGhostButton(restartBtn);
         restartBtn.addActionListener(e -> restartWithCurrentSeed());
-        bar.add(restartBtn);
+        leftGroup.add(restartBtn);
 
-        speedSlider.setPreferredSize(new Dimension(90, 22));
+        speedSlider.setPreferredSize(new Dimension(88, 24));
+        speedSlider.setBackground(UiTheme.BG_SURFACE);
+        speedSlider.setForeground(UiTheme.ACCENT_CYAN);
         speedSlider.setMajorTickSpacing(1);
         speedSlider.setPaintTicks(true);
         speedSlider.setSnapToTicks(true);
         speedSlider.addChangeListener(e -> updateSpeedFromSlider());
-        bar.add(speedSlider);
-        speedLabel.setFont(new Font("SansSerif", Font.PLAIN, 10));
-        bar.add(speedLabel);
+        leftGroup.add(speedSlider);
 
-        bar.addSeparator(new Dimension(10, 24));
+        speedLabel.setFont(UiTheme.FONT_MONO);
+        speedLabel.setForeground(UiTheme.TEXT_MUTED);
+        leftGroup.add(speedLabel);
 
-        // Group 2: Scénario & Démo
-        JLabel seedLbl = new JLabel("Graine :");
-        seedLbl.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        bar.add(seedLbl);
-        seedField.setPreferredSize(new Dimension(48, 22));
-        bar.add(seedField);
+        JPanel rightGroup = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        rightGroup.setOpaque(false);
 
-        guidedDemoBtn.setFont(new Font("SansSerif", Font.BOLD, 11));
-        guidedDemoBtn.setBackground(new Color(243, 156, 18));
-        guidedDemoBtn.setForeground(Color.WHITE);
-        guidedDemoBtn.setFocusPainted(false);
+        JLabel seedLbl = new JLabel("Graine");
+        seedLbl.setFont(UiTheme.FONT_SMALL);
+        seedLbl.setForeground(UiTheme.TEXT_MUTED);
+        rightGroup.add(seedLbl);
+
+        seedField.setPreferredSize(new Dimension(50, 26));
+        seedField.setHorizontalAlignment(SwingConstants.CENTER);
+        seedField.setFont(UiTheme.FONT_MONO);
+        seedField.setBorder(BorderFactory.createLineBorder(UiTheme.BORDER_SUBTLE));
+        rightGroup.add(seedField);
+
+        UiTheme.styleButton(guidedDemoBtn, UiTheme.ACCENT_AMBER, new Color(20, 14, 4));
         guidedDemoBtn.addActionListener(e -> launchGuidedDemo());
-        bar.add(guidedDemoBtn);
+        rightGroup.add(guidedDemoBtn);
 
-        bar.addSeparator(new Dimension(10, 24));
-
-        // Group 3: Bascule Mode Simple / Expert
-        viewModeToggle.setFont(new Font("SansSerif", Font.BOLD, 11));
-        viewModeToggle.setBackground(new Color(39, 174, 96));
-        viewModeToggle.setForeground(Color.WHITE);
-        viewModeToggle.setFocusPainted(false);
-        viewModeToggle.addActionListener(e -> {
-            boolean simple = viewModeToggle.isSelected();
-            viewModeToggle.setText(simple ? "✨ Mode Simple" : "🔬 Mode Expert");
-            viewModeToggle.setBackground(simple ? new Color(39, 174, 96) : new Color(52, 73, 94));
-            sidePanel.setSimpleMode(simple);
-        });
-        bar.add(viewModeToggle);
-
-        // Group 4: Options Menu (regroupant les contrôles avancés pour ne pas encombrer)
-        optionsBtn.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        optionsBtn.setFocusPainted(false);
+        UiTheme.styleGhostButton(optionsBtn);
         optionsBtn.addActionListener(e -> showOptionsMenu(optionsBtn));
-        bar.add(optionsBtn);
+        rightGroup.add(optionsBtn);
 
-        themeToggle.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        themeToggle.setFocusPainted(false);
-        themeToggle.addActionListener(e -> {
-            boolean dark = themeToggle.isSelected();
-            themeToggle.setText(dark ? "🌙 Sombre" : "☀️ Clair");
-            gridPanel.setDarkMode(dark);
-        });
-        bar.add(themeToggle);
-
-        helpBtn.setFont(new Font("SansSerif", Font.BOLD, 11));
-        helpBtn.setFocusPainted(false);
-        helpBtn.addActionListener(e -> showHelpGuide());
-        bar.add(helpBtn);
-
+        bar.add(leftGroup, BorderLayout.WEST);
+        bar.add(rightGroup, BorderLayout.EAST);
         return bar;
     }
 
@@ -268,18 +266,57 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
 
         menu.addSeparator();
 
-        JMenuItem snapItem = new JMenuItem("📷 Prendre une capture d'écran de la ville");
+        JCheckBoxMenuItem darkItem = new JCheckBoxMenuItem("Thème sombre sur la carte", themeToggle.isSelected());
+        darkItem.addActionListener(e -> {
+            themeToggle.setSelected(darkItem.isSelected());
+            gridPanel.setDarkMode(darkItem.isSelected());
+        });
+        menu.add(darkItem);
+
+        JMenuItem snapItem = new JMenuItem("Prendre une capture d'écran");
         snapItem.addActionListener(e -> takeScreenshot());
         menu.add(snapItem);
+
+        JMenuItem helpItem = new JMenuItem("Guide / Raccourcis clavier");
+        helpItem.addActionListener(e -> showHelpGuide());
+        menu.add(helpItem);
+
+        menu.addSeparator();
+
+        JMenuItem h1Item = new JMenuItem("Fenêtre Hôpital #1");
+        h1Item.addActionListener(e -> { hospital1Window.setVisible(true); hospital1Window.toFront(); });
+        menu.add(h1Item);
+
+        JMenuItem h2Item = new JMenuItem("Fenêtre Hôpital #2");
+        h2Item.addActionListener(e -> { hospital2Window.setVisible(true); hospital2Window.toFront(); });
+        menu.add(h2Item);
+
+        JMenuItem teamItem = new JMenuItem("Fenêtre Équipe (Sauveteurs & Drones)");
+        teamItem.addActionListener(e -> { teamWindow.setVisible(true); teamWindow.toFront(); });
+        menu.add(teamItem);
+
+        menu.addSeparator();
+
+        JMenuItem staticDemoItem = new JMenuItem("Exemple statique (Seed 9999)");
+        staticDemoItem.addActionListener(e -> {
+            seedField.setText("9999");
+            restartWithCurrentSeed();
+        });
+        menu.add(staticDemoItem);
 
         menu.show(parent, 0, parent.getHeight());
     }
 
     private JPanel createTimelineBar() {
-        JPanel bar = new JPanel(new BorderLayout(6, 2));
-        bar.setBorder(new EmptyBorder(3, 8, 3, 8));
-        bar.setBackground(new Color(230, 235, 242));
+        JPanel bar = new JPanel(new BorderLayout(10, 4));
+        bar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 1, 0, UiTheme.BORDER_SUBTLE),
+                new EmptyBorder(4, 12, 4, 12)
+        ));
+        bar.setBackground(UiTheme.BG_SURFACE);
 
+        timelineSlider.setBackground(UiTheme.BG_SURFACE);
+        timelineSlider.setForeground(UiTheme.ACCENT_CYAN);
         timelineSlider.setPaintTicks(true);
         timelineSlider.setMajorTickSpacing(25);
         timelineSlider.setMinorTickSpacing(5);
@@ -294,49 +331,50 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
             }
         });
 
-        statusLineLabel.setFont(new Font("SansSerif", Font.PLAIN, 10));
-        statusLineLabel.setForeground(new Color(80, 85, 95));
+        statusLineLabel.setFont(UiTheme.FONT_MONO);
+        statusLineLabel.setForeground(UiTheme.TEXT_MUTED);
 
-        bar.add(timelineSlider, BorderLayout.NORTH);
-        bar.add(statusLineLabel, BorderLayout.SOUTH);
+        bar.add(timelineSlider, BorderLayout.CENTER);
+        bar.add(statusLineLabel, BorderLayout.EAST);
         return bar;
     }
 
     private JPanel createLegendPanel() {
-        JPanel legend = new JPanel(new FlowLayout(FlowLayout.CENTER, 14, 2));
-        legend.setBorder(new EmptyBorder(3, 8, 3, 8));
-        legend.setBackground(new Color(245, 247, 250));
+        JPanel legend = new JPanel(new FlowLayout(FlowLayout.CENTER, 16, 4));
+        legend.setBorder(new EmptyBorder(4, 10, 5, 10));
+        legend.setBackground(UiTheme.BG_VOID);
 
-        legend.add(createLegendItem(new Color(39, 174, 96), "🏥 Hôpitaux (Dépôt)"));
-        legend.add(createLegendItem(new Color(231, 76, 60), "🔥 Incendie actif"));
-        legend.add(createLegendItem(new Color(55, 58, 66), "🧱 Décombres"));
-        legend.add(createLegendItem(new Color(80, 75, 72), "💨 Cendres sûres"));
-        legend.add(createLegendItem(new Color(241, 196, 15), "👤 Survivants"));
-        legend.add(createLegendItem(GridPanel.RESCUER_COLORS[0], "🚒 Sauveteurs BDI"));
-        legend.add(createLegendItem(GridPanel.DRONE_COLOR, "🛸 Drones Scouts"));
+        legend.add(createLegendItem(new Color(16, 185, 129), "Hôpitaux"));
+        legend.add(createLegendItem(new Color(239, 68, 68), "Feu actif"));
+        legend.add(createLegendItem(new Color(65, 72, 86), "Décombres"));
+        legend.add(createLegendItem(new Color(105, 98, 92), "Cendres sûres"));
+        legend.add(createLegendItem(new Color(245, 158, 11), "Victimes"));
+        legend.add(createLegendItem(GridPanel.RESCUER_COLORS[0], "Sauveteurs BDI"));
+        legend.add(createLegendItem(GridPanel.DRONE_COLOR, "Drones réactifs"));
 
         return legend;
     }
 
     private JPanel createLegendItem(Color color, String text) {
-        JPanel item = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 1));
+        JPanel item = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
         item.setOpaque(false);
 
         JLabel swatch = new JLabel() {
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
-                g.setColor(color);
-                g.fillRoundRect(0, 1, 12, 12, 3, 3);
-                g.setColor(Color.DARK_GRAY);
-                g.drawRoundRect(0, 1, 12, 12, 3, 3);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(color);
+                g2.fillRoundRect(0, 2, 11, 11, 4, 4);
+                g2.dispose();
             }
         };
-        swatch.setPreferredSize(new Dimension(14, 14));
+        swatch.setPreferredSize(new Dimension(13, 14));
 
         JLabel label = new JLabel(text);
-        label.setFont(new Font("SansSerif", Font.PLAIN, 10));
-        label.setForeground(new Color(70, 75, 85));
+        label.setFont(UiTheme.FONT_SMALL);
+        label.setForeground(UiTheme.TEXT_MUTED);
 
         item.add(swatch);
         item.add(label);
@@ -344,54 +382,84 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
     }
 
     private void createLiveMetricsTab() {
-        liveMetricsPanel = new JPanel(new GridLayout(2, 1, 6, 6));
-        liveMetricsPanel.setBorder(new EmptyBorder(8, 8, 8, 8));
+        liveMetricsPanel = new JPanel(new GridLayout(2, 1, 10, 10));
+        liveMetricsPanel.setBackground(UiTheme.BG_VOID);
+        liveMetricsPanel.setBorder(new EmptyBorder(10, 10, 10, 10));
 
-        // Chart 1: Victims Rescued & Lost over time
         XYSeriesCollection victimsDs = new XYSeriesCollection();
         victimsDs.addSeries(rescuedSeries);
         victimsDs.addSeries(lostSeries);
 
-        NumberAxis vxAxis = new NumberAxis("Turn");
-        NumberAxis vyAxis = new NumberAxis("Victims");
-        XYLineAndShapeRenderer vRenderer = new XYLineAndShapeRenderer(true, true);
-        vRenderer.setSeriesPaint(0, new Color(39, 174, 96)); // Rescued Green
-        vRenderer.setSeriesPaint(1, new Color(192, 57, 43)); // Lost Red
+        NumberAxis vxAxis = new NumberAxis("Tour");
+        NumberAxis vyAxis = new NumberAxis("Victimes");
+        XYLineAndShapeRenderer vRenderer = new XYLineAndShapeRenderer(true, false);
+        vRenderer.setSeriesPaint(0, UiTheme.ACCENT_EMERALD);
+        vRenderer.setSeriesPaint(1, UiTheme.ACCENT_CRIMSON);
+        vRenderer.setSeriesStroke(0, new BasicStroke(2.2f));
+        vRenderer.setSeriesStroke(1, new BasicStroke(2.2f));
         XYPlot vPlot = new XYPlot(victimsDs, vxAxis, vyAxis, vRenderer);
-        JFreeChart vChart = new JFreeChart("Survivors Rescued & Lost Over Time", JFreeChart.DEFAULT_TITLE_FONT, vPlot, true);
+        styleDarkPlot(vPlot, vxAxis, vyAxis);
+        JFreeChart vChart = new JFreeChart("Évolution des évacuations et pertes", UiTheme.FONT_TITLE, vPlot, true);
+        styleDarkChart(vChart);
         liveMetricsPanel.add(new ChartPanel(vChart));
 
-        // Chart 2: Fire propagation and Exploration %
         XYSeriesCollection envDs = new XYSeriesCollection();
         envDs.addSeries(fireSeries);
         envDs.addSeries(exploredSeries);
 
-        NumberAxis exAxis = new NumberAxis("Turn");
-        NumberAxis eyAxis = new NumberAxis("Count / Percentage");
-        XYLineAndShapeRenderer envRenderer = new XYLineAndShapeRenderer(true, true);
-        envRenderer.setSeriesPaint(0, new Color(231, 76, 60)); // Fire Orange/Red
-        envRenderer.setSeriesPaint(1, new Color(41, 128, 185)); // Explored Blue
+        NumberAxis exAxis = new NumberAxis("Tour");
+        NumberAxis eyAxis = new NumberAxis("Foyers / % exploré");
+        XYLineAndShapeRenderer envRenderer = new XYLineAndShapeRenderer(true, false);
+        envRenderer.setSeriesPaint(0, UiTheme.ACCENT_AMBER);
+        envRenderer.setSeriesPaint(1, UiTheme.ACCENT_CYAN);
+        envRenderer.setSeriesStroke(0, new BasicStroke(2.2f));
+        envRenderer.setSeriesStroke(1, new BasicStroke(2.2f));
         XYPlot envPlot = new XYPlot(envDs, exAxis, eyAxis, envRenderer);
-        JFreeChart envChart = new JFreeChart("Environmental Dynamics & Map Coverage", JFreeChart.DEFAULT_TITLE_FONT, envPlot, true);
+        styleDarkPlot(envPlot, exAxis, eyAxis);
+        JFreeChart envChart = new JFreeChart("Propagation du feu et couverture de la carte", UiTheme.FONT_TITLE, envPlot, true);
+        styleDarkChart(envChart);
         liveMetricsPanel.add(new ChartPanel(envChart));
     }
 
+    private void styleDarkPlot(XYPlot plot, NumberAxis xAxis, NumberAxis yAxis) {
+        plot.setBackgroundPaint(UiTheme.BG_VOID);
+        plot.setDomainGridlinePaint(UiTheme.BORDER_SUBTLE);
+        plot.setRangeGridlinePaint(UiTheme.BORDER_SUBTLE);
+        plot.setOutlinePaint(UiTheme.BORDER_SUBTLE);
+        xAxis.setLabelPaint(UiTheme.TEXT_MUTED);
+        xAxis.setTickLabelPaint(UiTheme.TEXT_MUTED);
+        yAxis.setLabelPaint(UiTheme.TEXT_MUTED);
+        yAxis.setTickLabelPaint(UiTheme.TEXT_MUTED);
+    }
+
+    private void styleDarkChart(JFreeChart chart) {
+        chart.setBackgroundPaint(UiTheme.BG_SURFACE);
+        chart.getTitle().setPaint(UiTheme.TEXT_PRIMARY);
+        if (chart.getLegend() != null) {
+            chart.getLegend().setBackgroundPaint(UiTheme.BG_SURFACE);
+            chart.getLegend().setItemPaint(UiTheme.TEXT_PRIMARY);
+        }
+    }
+
     private void createExperimentsTab() {
-        experimentsTabPanel = new JPanel(new BorderLayout(8, 8));
-        experimentsTabPanel.setBorder(new EmptyBorder(10, 10, 10, 10));
+        experimentsTabPanel = new JPanel(new BorderLayout(10, 10));
+        experimentsTabPanel.setBackground(UiTheme.BG_VOID);
+        experimentsTabPanel.setBorder(new EmptyBorder(12, 12, 12, 12));
 
-        JPanel header = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6));
-        JButton runBatchBtn = new JButton("▶️ Run 30 Seeds Headless Batch (Background Worker)");
-        runBatchBtn.setFont(new Font("SansSerif", Font.BOLD, 12));
-        runBatchBtn.setBackground(new Color(41, 128, 185));
-        runBatchBtn.setForeground(Color.WHITE);
+        JPanel header = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 8));
+        header.setBackground(UiTheme.BG_CARD);
+        header.setBorder(UiTheme.cardBorder());
 
-        JLabel batchStatusLabel = new JLabel("Status: Ready to execute automated experiments.");
-        batchStatusLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        JButton runBatchBtn = new JButton("Lancer les 8 expériences (50 graines chacune)");
+        UiTheme.styleButton(runBatchBtn, UiTheme.ACCENT_BLUE, Color.WHITE);
+
+        JLabel batchStatusLabel = new JLabel("Prêt à exécuter la campagne statistique.");
+        batchStatusLabel.setFont(UiTheme.FONT_UI);
+        batchStatusLabel.setForeground(UiTheme.TEXT_MUTED);
 
         runBatchBtn.addActionListener(e -> {
             runBatchBtn.setEnabled(false);
-            batchStatusLabel.setText("Status: Running 30-seed benchmark in background... please wait...");
+            batchStatusLabel.setText("Exécution en cours en arrière-plan...");
             SwingWorker<Void, Void> worker = new SwingWorker<>() {
                 @Override
                 protected Void doInBackground() {
@@ -402,11 +470,11 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
                 @Override
                 protected void done() {
                     runBatchBtn.setEnabled(true);
-                    batchStatusLabel.setText("Status: Experiments complete! Results exported to experiments/results/ and docs/figures/.");
+                    batchStatusLabel.setText("Terminé : CSV exportés dans experiments/results/ et graphes dans docs/figures/.");
                     JOptionPane.showMessageDialog(MainWindow.this,
-                            "Batch benchmark completed successfully across all experimental configurations!\n" +
-                                    "CSVs generated at experiments/results/\nCharts exported to docs/figures/",
-                            "Experiments Complete", JOptionPane.INFORMATION_MESSAGE);
+                            "Campagne terminée sur les 7 expériences (Exp 1 à Exp 7) !\n" +
+                                    "Résultats : experiments/results/\nGraphes : docs/figures/",
+                            "Expériences terminées", JOptionPane.INFORMATION_MESSAGE);
                 }
             };
             worker.execute();
@@ -418,16 +486,23 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
 
         JTextArea summaryArea = new JTextArea();
         summaryArea.setEditable(false);
-        summaryArea.setFont(new Font("Monospaced", Font.PLAIN, 11));
-        summaryArea.setText("EXPERIMENTAL SUMMARY & CONFIGURATIONS:\n" +
-                "1. Multi-Agent Coordination (Contract Net) vs Ablation (No Communication)\n" +
-                "2. Rescuer Team Scaling (2 vs 3 vs 4 Rescuers)\n" +
-                "3. Reactive Drone Contribution (With Drones vs Without Drones)\n" +
-                "4. BDI Reconsideration Policy (Cautious vs Bold)\n" +
-                "5. Fire Speed Sensitivity (Interval 5 vs 8 vs 12)\n" +
-                "6. Cognitive Strategy Selector (Dynamic vs Fixed Rescue)\n\n" +
-                "Click the button above to execute all 6 configurations across 50 seeds with statistical p-values.");
-        experimentsTabPanel.add(new JScrollPane(summaryArea), BorderLayout.CENTER);
+        summaryArea.setFont(UiTheme.FONT_MONO);
+        summaryArea.setBackground(UiTheme.BG_SURFACE);
+        summaryArea.setForeground(UiTheme.TEXT_PRIMARY);
+        summaryArea.setBorder(new EmptyBorder(12, 14, 12, 14));
+        summaryArea.setText("PROTOCOLE EXPÉRIMENTAL (50 GRAINES APPARIÉES PAR CONFIGURATION) :\n\n" +
+                "1. Exp 1  : Coordination Contract Net vs Sans Communication (20x20)\n" +
+                "2. Exp 1b : Rareté d'information (30x30, rayon de vision = 1)\n" +
+                "3. Exp 2  : Mise à l'échelle de l'équipe (2 vs 3 vs 4 sauveteurs)\n" +
+                "4. Exp 3  : Apport des drones réactifs (Avec vs Sans drones)\n" +
+                "5. Exp 4  : Politique BDI (CAUTIOUS vs BOLD)\n" +
+                "6. Exp 5  : Sensibilité à la vitesse du feu (Intervalle 5 vs 8 vs 12)\n" +
+                "7. Exp 6  : Sélecteur cognitif de stratégie (DYNAMIC vs FIXED_RESCUE)\n" +
+                "8. Exp 7  : Superviseur Agentic AI + RAG Vectoriel (Avec vs Sans Conseiller IA)\n\n" +
+                "Cliquez ci-dessus pour exécuter l'ensemble des runs et regénérer CSV + graphes PNG.");
+        JScrollPane expScroll = new JScrollPane(summaryArea);
+        UiTheme.styleScrollPane(expScroll);
+        experimentsTabPanel.add(expScroll, BorderLayout.CENTER);
     }
 
     private void updateSpeedFromSlider() {
@@ -435,25 +510,26 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
         int ms;
         String desc;
         switch (v) {
-            case 1: ms = 1200; desc = "0.25x (1200ms)"; break;
-            case 2: ms = 800;  desc = "0.5x (800ms)"; break;
-            case 3: ms = 400;  desc = "1.0x (400ms)"; break;
-            case 4: ms = 200;  desc = "2.0x (200ms)"; break;
-            case 5: ms = 80;   desc = "5.0x (80ms)"; break;
-            default: ms = 10;  desc = "Max Speed (10ms)"; break;
+            case 1: ms = 2000; desc = "0.25x (2000ms)"; break;
+            case 2: ms = 1400; desc = "0.5x (1400ms)"; break;
+            case 3: ms = 900;  desc = "1.0x (900ms)"; break;
+            case 4: ms = 550;  desc = "1.5x (550ms)"; break;
+            case 5: ms = 300;  desc = "3.0x (300ms)"; break;
+            default: ms = 120; desc = "6.0x (120ms)"; break;
         }
         SimulationController.getInstance().setStepDelayMs(ms);
-        speedLabel.setText("Vitesse: " + desc);
+        speedLabel.setText(desc);
     }
 
     private void togglePlayPause() {
         SimulationController.getInstance().togglePause();
         boolean p = SimulationController.getInstance().isPaused();
-        pauseResumeBtn.setText(p ? "▶️ Lecture" : "⏸️ Pause");
+        pauseResumeBtn.setText(p ? "Reprendre" : "Pause");
     }
 
     private void stepForward() {
         SimulationController.getInstance().requestSingleStep();
+        pauseResumeBtn.setText("Reprendre");
     }
 
     private void stepBack() {
@@ -584,7 +660,7 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
             public void actionPerformed(ActionEvent e) {
                 themeToggle.setSelected(!themeToggle.isSelected());
                 gridPanel.setDarkMode(themeToggle.isSelected());
-                themeToggle.setText(themeToggle.isSelected() ? "🌙 Dark" : "☀️ Light");
+                themeToggle.setText(themeToggle.isSelected() ? "Thème sombre" : "Thème clair");
             }
         });
 
@@ -630,16 +706,28 @@ public class MainWindow extends JFrame implements SimulationEventManager.Listene
     private void renderSnapshot(SimulationSnapshot snapshot) {
         gridPanel.updateSnapshot(snapshot);
         sidePanel.updateSnapshot(snapshot);
+        hospital1Window.updateSnapshot(snapshot);
+        hospital2Window.updateSnapshot(snapshot);
+        teamWindow.updateSnapshot(snapshot);
 
         timelineSlider.setMaximum(snapshot.maxTurns);
         timelineSlider.setValue(snapshot.turn);
+        pauseResumeBtn.setText(SimulationController.getInstance().isPaused() ? "Reprendre" : "Pause");
 
-        statusLineLabel.setText(String.format("⏪ Replay : Tour %d / %d (Glissez le curseur pour rejouer l'historique)",
-                snapshot.turn, snapshot.maxTurns));
+        statusLineLabel.setText(String.format("Tour %d / %d  |  Sauvés %d/%d  |  Score %d",
+                snapshot.turn, snapshot.maxTurns, snapshot.victimsRescued, snapshot.totalVictims, snapshot.score));
+    }
+
+    @Override
+    public void dispose() {
+        hospital1Window.dispose();
+        hospital2Window.dispose();
+        teamWindow.dispose();
+        super.dispose();
     }
 
     private void showGameOverSummary(SimulationSnapshot snap) {
-        pauseResumeBtn.setText("▶️ Resume");
+        pauseResumeBtn.setText("Reprendre");
         String narrative = String.format(
                 "MISSION SUMMARY:\nThe rescue team successfully saved %d of %d victims, while %d were lost to advancing fire.\n" +
                         "The simulation completed at turn %d with a final score of %d points.\n" +

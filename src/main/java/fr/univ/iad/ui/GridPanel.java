@@ -67,16 +67,18 @@ public class GridPanel extends JPanel {
     private SelectionListener selectionListener;
 
     public GridPanel() {
-        setBackground(new Color(24, 26, 31));
+        setBackground(UiTheme.BG_VOID);
         setDoubleBuffered(true);
 
-        // 60 FPS repaint timer (~16ms)
-        animTimer = new javax.swing.Timer(16, e -> {
-            animationFrame++;
+        // 25 FPS smooth motion interpolation without visual flicker
+        animTimer = new javax.swing.Timer(40, e -> {
+            if (currentSnapshot == null || !isShowing()) return;
             long elapsed = System.currentTimeMillis() - lastTurnReceivedTime;
-            // Scale interpolation over ~250ms or current speed
-            animationProgress = Math.min(1.0f, elapsed / 250.0f);
-            repaint();
+            float nextProgress = Math.min(1.0f, elapsed / 220.0f);
+            if (nextProgress != animationProgress || !activePulses.isEmpty()) {
+                animationProgress = nextProgress;
+                repaint();
+            }
         });
         animTimer.start();
 
@@ -159,7 +161,7 @@ public class GridPanel extends JPanel {
 
     public void setDarkMode(boolean dark) {
         this.darkMode = dark;
-        setBackground(dark ? new Color(24, 26, 31) : new Color(240, 243, 248));
+        setBackground(dark ? UiTheme.BG_VOID : new Color(240, 243, 248));
         repaint();
     }
 
@@ -395,69 +397,49 @@ public class GridPanel extends JPanel {
 
         switch (type) {
             case FREE:
-                g2.setColor(darkMode ? new Color(36, 40, 50) : new Color(248, 250, 252));
+                g2.setColor(darkMode ? new Color(19, 26, 38) : new Color(248, 250, 252));
                 g2.fillRect(px, py, size, size);
-                g2.setColor(darkMode ? new Color(48, 54, 68) : new Color(225, 230, 238));
+                g2.setColor(darkMode ? new Color(28, 37, 54) : new Color(226, 232, 240));
                 g2.drawRect(px, py, size, size);
                 break;
 
             case WALL:
-                // Rubble / Wall: Clean modern stone block with subtle rounded border
-                g2.setColor(darkMode ? new Color(42, 46, 54) : new Color(160, 166, 176));
-                g2.fillRoundRect(px + 1, py + 1, size - 2, size - 2, 4, 4);
-                g2.setColor(darkMode ? new Color(58, 63, 74) : new Color(185, 190, 200));
-                g2.drawRoundRect(px + 1, py + 1, size - 2, size - 2, 4, 4);
-                // Subtle central rubble icon or stone marker
-                g2.setColor(darkMode ? new Color(68, 74, 86) : new Color(140, 146, 156));
-                int rw = Math.max(3, size / 3);
-                g2.fillRoundRect(px + size / 2 - rw / 2, py + size / 2 - rw / 2, rw, rw, 2, 2);
+                g2.setColor(darkMode ? new Color(39, 50, 68) : new Color(148, 163, 184));
+                g2.fillRoundRect(px + 2, py + 2, size - 4, size - 4, 6, 6);
+                g2.setColor(darkMode ? new Color(54, 69, 94) : new Color(100, 116, 139));
+                g2.drawRoundRect(px + 2, py + 2, size - 4, size - 4, 6, 6);
                 break;
 
             case HOSPITAL:
-                // Hospital: Soft Green with clean white cross + H1 / H2 badge
-                g2.setColor(new Color(39, 174, 96));
-                g2.fillRect(px, py, size, size);
+                g2.setColor(new Color(5, 150, 105));
+                g2.fillRoundRect(px + 1, py + 1, size - 2, size - 2, 6, 6);
                 g2.setColor(Color.WHITE);
                 int crossThick = Math.max(2, size / 5);
-                int crossLen = Math.max(6, (int) (size * 0.6));
+                int crossLen = Math.max(6, (int) (size * 0.56));
                 int cx = px + size / 2;
                 int cy = py + size / 2;
                 g2.fillRect(cx - crossLen / 2, cy - crossThick / 2, crossLen, crossThick);
                 g2.fillRect(cx - crossThick / 2, cy - crossLen / 2, crossThick, crossLen);
 
-                // Label H1 or H2
                 String hLabel = (pos.getX() < 10 && pos.getY() < 10) ? "H1" : "H2";
-                g2.setFont(new Font("SansSerif", Font.BOLD, Math.max(9, size / 3)));
-                g2.setColor(new Color(230, 255, 230));
+                g2.setFont(new Font("Segoe UI", Font.BOLD, Math.max(9, size / 3)));
+                g2.setColor(new Color(209, 250, 229));
                 g2.drawString(hLabel, px + 3, py + size - 3);
                 break;
 
             case ASHES:
-                // Burnt-out ashes: Grey-brown with stipple
-                g2.setColor(darkMode ? new Color(80, 75, 72) : new Color(160, 150, 145));
+                g2.setColor(darkMode ? new Color(28, 31, 38) : new Color(180, 180, 185));
                 g2.fillRect(px, py, size, size);
-                g2.setColor(darkMode ? new Color(50, 46, 44) : new Color(120, 110, 105));
+                g2.setColor(darkMode ? new Color(38, 42, 52) : new Color(150, 155, 165));
                 g2.drawRect(px, py, size, size);
-                // Stipple dots
-                g2.fillRect(px + size / 4, py + size / 4, 2, 2);
-                g2.fillRect(px + 3 * size / 4, py + size / 3, 2, 2);
-                g2.fillRect(px + size / 2, py + 2 * size / 3, 2, 2);
                 break;
 
             case FIRE:
-                // Animated 2-frame flicker with heat ripples
-                int flickerOffset = ((animationFrame / 6 + pos.getX() * 3 + pos.getY() * 7) % 2);
-                Color fireColor = (flickerOffset == 0) ? new Color(231, 76, 60) : new Color(243, 110, 34);
-                g2.setColor(fireColor);
-                g2.fillRect(px, py, size, size);
-
-                // Flame core
-                g2.setColor(new Color(241, 196, 15));
-                int flameW = size / 2;
-                int flameH = (int) (size * 0.7);
-                g2.fillOval(px + size / 4, py + size / 4 + flickerOffset * 2, flameW, flameH);
-                g2.setColor(new Color(192, 57, 43));
-                g2.drawRect(px, py, size, size);
+                g2.setColor(new Color(153, 27, 27));
+                g2.fillRoundRect(px + 1, py + 1, size - 2, size - 2, 6, 6);
+                g2.setColor(new Color(234, 88, 12));
+                int corePad = Math.max(4, size / 4);
+                g2.fillRoundRect(px + corePad, py + corePad, size - corePad * 2, size - corePad * 2, 4, 4);
                 break;
 
             default:
@@ -468,56 +450,36 @@ public class GridPanel extends JPanel {
     }
 
     private void drawWarningHatch(Graphics2D g2, int px, int py, int size) {
-        g2.setColor(new Color(243, 156, 18, 45)); // Soft glowing amber tint
+        g2.setColor(new Color(245, 158, 11, 32));
         g2.fillRect(px + 1, py + 1, size - 2, size - 2);
-        g2.setColor(new Color(243, 156, 18, 180));
-        Stroke old = g2.getStroke();
-        g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL, 0, new float[]{4, 4}, 0));
-        g2.drawRoundRect(px + 1, py + 1, size - 2, size - 2, 4, 4);
-        g2.setStroke(old);
     }
 
     private void drawVictim(Graphics2D g2, VictimSnapshot v, int px, int py, int size) {
-        int vRadius = Math.max(6, size / 2 - 2);
+        int vRadius = Math.max(6, size / 2 - 3);
         int vx = px + size / 2;
         int vy = py + size / 2;
 
         if (v.lost) {
-            // Dark red "X"
-            g2.setColor(new Color(192, 57, 43));
-            g2.setStroke(new BasicStroke(3.0f));
-            g2.drawLine(vx - vRadius, vy - vRadius, vx + vRadius, vy + vRadius);
-            g2.drawLine(vx - vRadius, vy + vRadius, vx + vRadius, vy - vRadius);
+            g2.setColor(new Color(239, 68, 68));
+            g2.setStroke(new BasicStroke(2.5f));
+            g2.drawLine(vx - vRadius + 2, vy - vRadius + 2, vx + vRadius - 2, vy + vRadius - 2);
+            g2.drawLine(vx - vRadius + 2, vy + vRadius - 2, vx + vRadius - 2, vy - vRadius + 2);
             return;
         }
 
-        // Threatened pulsing outline
         if (v.threatened) {
-            float pulseScale = 1.0f + 0.25f * (float) Math.sin(animationFrame * 0.2);
-            int pulseRadius = (int) (vRadius * pulseScale);
-            g2.setColor(new Color(231, 76, 60, 180));
-            g2.setStroke(new BasicStroke(2.5f));
-            g2.drawOval(vx - pulseRadius, vy - pulseRadius, pulseRadius * 2, pulseRadius * 2);
-
-            // Warning "!" badge
-            g2.setColor(Color.RED);
-            g2.fillOval(px + size - 8, py, 9, 9);
-            g2.setColor(Color.WHITE);
-            g2.setFont(new Font("SansSerif", Font.BOLD, 8));
-            g2.drawString("!", px + size - 6, py + 8);
+            g2.setColor(new Color(239, 68, 68));
+            g2.setStroke(new BasicStroke(2.2f));
+            g2.drawOval(vx - vRadius - 2, vy - vRadius - 2, (vRadius + 2) * 2, (vRadius + 2) * 2);
         }
 
-        // Victim body: Solid Yellow circle
-        g2.setColor(new Color(241, 196, 15));
+        g2.setColor(new Color(245, 158, 11));
         g2.fillOval(vx - vRadius, vy - vRadius, vRadius * 2, vRadius * 2);
-        g2.setColor(new Color(211, 84, 0));
-        g2.setStroke(new BasicStroke(1.5f));
-        g2.drawOval(vx - vRadius, vy - vRadius, vRadius * 2, vRadius * 2);
-
-        // Person icon silhouette
-        g2.setColor(new Color(44, 62, 80));
-        g2.fillOval(vx - 2, vy - vRadius + 3, 5, 5); // Head
-        g2.fillRect(vx - 3, vy - vRadius + 8, 7, 5); // Torso
+        g2.setColor(new Color(20, 14, 4));
+        g2.setFont(new Font("Segoe UI", Font.BOLD, Math.max(9, size / 3)));
+        String idStr = String.valueOf(v.id);
+        FontMetrics fm = g2.getFontMetrics();
+        g2.drawString(idStr, vx - fm.stringWidth(idStr) / 2, vy + fm.getAscent() / 2 - 1);
     }
 
     private void drawRescuer(Graphics2D g2, AgentSnapshot a, float px, float py, int size) {

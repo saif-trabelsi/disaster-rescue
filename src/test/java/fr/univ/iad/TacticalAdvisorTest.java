@@ -3,6 +3,7 @@ package fr.univ.iad;
 import fr.univ.iad.agentic.LlmAgenticEngine;
 import fr.univ.iad.agentic.TacticalAdvicePayload;
 import fr.univ.iad.agentic.TacticalAdviceRequest;
+import fr.univ.iad.agentic.VectorRagStore;
 import fr.univ.iad.core.Position;
 import org.junit.jupiter.api.Test;
 
@@ -42,7 +43,9 @@ public class TacticalAdvisorTest {
         assertEquals("EMERGENCY", payload.getRecommendedStrategy(), "Should recommend EMERGENCY due to threatened victim");
         assertTrue(payload.getChainOfThought().contains("CHAIN-OF-THOUGHT"), "Should contain Chain-of-Thought reasoning");
         assertTrue(payload.getToolsInvoked().stream().anyMatch(t -> t.contains("tool_get_threatened_victims")), "Should invoke tool_get_threatened_victims");
+        assertTrue(payload.getToolsInvoked().stream().anyMatch(t -> t.contains("tool_retrieve_protocol")), "Should invoke RAG tool_retrieve_protocol");
         assertTrue(payload.getToolsInvoked().stream().anyMatch(t -> t.contains("tool_recommend_strategy")), "Should invoke tool_recommend_strategy");
+        assertEquals(1, payload.getPriorityVictimId(), "Should prioritize threatened victim #1");
         assertNotNull(payload.getNaturalLanguageBriefing(), "Briefing should not be null");
         assertTrue(payload.getNaturalLanguageBriefing().contains("ALERTE URGENCE CRITIQUE"), "Briefing should report critical alert");
     }
@@ -129,5 +132,17 @@ public class TacticalAdvisorTest {
         assertNotNull(payload.getNaturalLanguageBriefing(), "Briefing should be set");
         assertTrue(payload.getToolsInvoked().size() >= 3, "Tools must be invoked");
         System.out.println("Gemini/Fallback Execution Result: " + payload.getProvider() + " -> " + payload.getNaturalLanguageBriefing());
+    }
+
+    @Test
+    public void testVectorRagStoreRetrievesRelevantProtocol() {
+        VectorRagStore rag = new VectorRagStore();
+        assertEquals(6, rag.getChunkCount(), "Crisis playbook should contain 6 operational doctrine chunks");
+
+        List<VectorRagStore.RetrievalHit> hits = rag.retrieve("thermal threat emergency preemption threatened victim near fire", 2);
+        assertEquals(2, hits.size(), "Should return top 2 RAG hits");
+        assertTrue(hits.get(0).title.contains("DOC-1"), "Top hit for thermal threat should be DOC-1, got: " + hits.get(0).title);
+        assertTrue(hits.get(0).score > 0.0, "Cosine similarity score should be positive");
+        System.out.println("VectorRAG backend=" + hits.get(0).backend + ", topHit=" + hits.get(0).title + ", cos=" + hits.get(0).score);
     }
 }

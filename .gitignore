@@ -5,3 +5,7 @@ target/
 .settings/
 .idea/
 *.iml
+
+# Runtime simulation logs & reports
+experiments/logs/
+experiments/reports/

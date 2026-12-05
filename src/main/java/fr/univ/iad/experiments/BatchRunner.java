@@ -140,7 +140,7 @@ public class BatchRunner {
         });
 
         // Experiment 6: Cognitive Strategy Selector (Dynamic vs Fixed Rescue Only)
-        System.out.println("\n>>> [7/7] Running Experiment 6: Cognitive Strategy Selector (Dynamic vs Fixed)...");
+        System.out.println("\n>>> [7/8] Running Experiment 6: Cognitive Strategy Selector (Dynamic vs Fixed)...");
         runConfig("Exp6_Strategy", "Exp6_Dynamic_Strategy", allResults, groupedResults, c -> {
             c.setCommunicationEnabled(true);
             c.setNumRescuers(3);
@@ -152,6 +152,23 @@ public class BatchRunner {
             c.setNumRescuers(3);
             c.setNumDrones(2);
             c.setStrategyMode("FIXED_RESCUE");
+        });
+
+        // Experiment 7: Agentic AI Supervisor + Vector RAG Impact (With Advisor vs Without Advisor)
+        System.out.println("\n>>> [8/8] Running Experiment 7: Agentic AI Supervisor + RAG Impact...");
+        runConfig("Exp7_AgenticAI", "Exp7_With_AI_RAG", allResults, groupedResults, c -> {
+            c.setCommunicationEnabled(true);
+            c.setNumRescuers(3);
+            c.setNumDrones(2);
+            c.setStrategyMode("DYNAMIC");
+            c.setAdvisorEnabled(true);
+        });
+        runConfig("Exp7_AgenticAI", "Exp7_No_AI_Advisor", allResults, groupedResults, c -> {
+            c.setCommunicationEnabled(true);
+            c.setNumRescuers(3);
+            c.setNumDrones(2);
+            c.setStrategyMode("DYNAMIC");
+            c.setAdvisorEnabled(false);
         });
 
         // Export CSVs
@@ -171,6 +188,7 @@ public class BatchRunner {
         statTests.add(runPairedTest("Exp4_Policy (Safety)", "Exp4_Cautious", "Exp4_Bold", groupedResults, MetricType.RESCUERS_DISABLED));
         statTests.add(runPairedTest("Exp5_FireSpeed (Slow vs Fast)", "Exp5_Fire_Slow", "Exp5_Fire_Fast", groupedResults, MetricType.VICTIMS_RESCUED));
         statTests.add(runPairedTest("Exp6_Strategy (Dynamic vs Fixed)", "Exp6_Dynamic_Strategy", "Exp6_Fixed_Rescue", groupedResults, MetricType.VICTIMS_RESCUED));
+        statTests.add(runPairedTest("Exp7_AgenticAI (AI+RAG vs No AI)", "Exp7_With_AI_RAG", "Exp7_No_AI_Advisor", groupedResults, MetricType.VICTIMS_RESCUED));
 
         // Apply pre-registered Holm-Bonferroni correction across all 8 confirmatory comparisons
         StatsHelper.applyHolmBonferroni(statTests, 0.05);

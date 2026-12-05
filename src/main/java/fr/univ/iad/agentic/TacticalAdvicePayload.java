@@ -19,11 +19,20 @@ public class TacticalAdvicePayload implements Serializable {
     private final String recommendedStrategy; // EXPLORE, RESCUE, EMERGENCY
     private final String naturalLanguageBriefing;
     private final long latencyMs;
+    private final int priorityVictimId;
 
     public TacticalAdvicePayload(int turn, String provider, String modelName,
                                  String chainOfThought, List<String> toolsInvoked,
                                  String recommendedStrategy, String naturalLanguageBriefing,
                                  long latencyMs) {
+        this(turn, provider, modelName, chainOfThought, toolsInvoked,
+                recommendedStrategy, naturalLanguageBriefing, latencyMs, -1);
+    }
+
+    public TacticalAdvicePayload(int turn, String provider, String modelName,
+                                 String chainOfThought, List<String> toolsInvoked,
+                                 String recommendedStrategy, String naturalLanguageBriefing,
+                                 long latencyMs, int priorityVictimId) {
         this.turn = turn;
         this.provider = provider;
         this.modelName = modelName;
@@ -32,6 +41,7 @@ public class TacticalAdvicePayload implements Serializable {
         this.recommendedStrategy = recommendedStrategy;
         this.naturalLanguageBriefing = naturalLanguageBriefing;
         this.latencyMs = latencyMs;
+        this.priorityVictimId = priorityVictimId;
     }
 
     public int getTurn() { return turn; }
@@ -42,6 +52,7 @@ public class TacticalAdvicePayload implements Serializable {
     public String getRecommendedStrategy() { return recommendedStrategy; }
     public String getNaturalLanguageBriefing() { return naturalLanguageBriefing; }
     public long getLatencyMs() { return latencyMs; }
+    public int getPriorityVictimId() { return priorityVictimId; }
 
     @Override
     public String toString() {

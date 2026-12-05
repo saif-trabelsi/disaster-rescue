@@ -41,8 +41,43 @@ public class World implements Serializable {
         initializeGrid();
     }
 
+    private void initializeStaticDemoGrid() {
+        victims.clear();
+        for (int x = 0; x < width; x++) {
+            for (int y = 0; y < height; y++) {
+                grid[x][y] = new Cell(new Position(x, y), CellType.FREE);
+            }
+        }
+        for (Position h : config.getHospitalPositions()) {
+            if (isValid(h)) {
+                grid[h.getX()][h.getY()].setType(CellType.HOSPITAL);
+            }
+        }
+        int[][] walls = {{4, 4}, {4, 5}, {9, 10}, {10, 9}, {13, 14}};
+        for (int[] w : walls) {
+            if (isValid(new Position(w[0], w[1]))) {
+                grid[w[0]][w[1]].setType(CellType.WALL);
+            }
+        }
+        List<Position> fires = Arrays.asList(new Position(6, 3), new Position(16, 4));
+        for (Position f : fires) {
+            if (isValid(f)) {
+                grid[f.getX()][f.getY()].setType(CellType.FIRE);
+                fireModel.addFire(f, 0);
+            }
+        }
+
+        victims.add(new Victim(1, new Position(5, 3)));
+        victims.add(new Victim(2, new Position(14, 15)));
+        victims.add(new Victim(3, new Position(10, 10)));
+    }
+
     private void initializeGrid() {
         long seed = config.getSeed();
+        if (seed == 9999L && width >= 20 && height >= 20) {
+            initializeStaticDemoGrid();
+            return;
+        }
         boolean validLayout = false;
         int seedOffset = 0;
 

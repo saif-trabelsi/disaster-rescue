@@ -11,7 +11,7 @@ public class SimulationController {
 
     private volatile boolean paused = false;
     private volatile boolean singleStepRequested = false;
-    private volatile int stepDelayMs = 400;
+    private volatile int stepDelayMs = 900;
     private volatile boolean stopRequested = false;
 
     private volatile int replayTurn = -1; // -1 if running live, >= 0 if scrubbing replay
@@ -46,6 +46,16 @@ public class SimulationController {
         this.singleStepRequested = true;
         this.paused = false;
         notifyAll();
+    }
+
+    public synchronized boolean consumeSingleStepIfReady() {
+        if (!paused) return true;
+        if (singleStepRequested) {
+            singleStepRequested = false;
+            paused = true;
+            return true;
+        }
+        return false;
     }
 
     public synchronized void waitIfPaused() throws InterruptedException {

@@ -5,7 +5,10 @@ import fr.univ.iad.agents.DroneAgent;
 import fr.univ.iad.agents.EnvironmentAgent;
 import fr.univ.iad.agents.RescuerAgent;
 import fr.univ.iad.agents.TacticalAdvisorAgent;
+import fr.univ.iad.comm.SimulationEventManager;
 import fr.univ.iad.config.GameConfig;
+import fr.univ.iad.core.SimulationController;
+import fr.univ.iad.core.SimulationJsonLogger;
 import fr.univ.iad.experiments.BatchRunner;
 import fr.univ.iad.ui.MainWindow;
 import jade.core.Profile;
@@ -23,7 +26,13 @@ import java.util.Arrays;
  */
 public class Launcher {
 
+    private static AgentContainer activeContainer;
+
     public static void main(String[] args) {
+        // Prevent Windows hybrid-GPU (iGPU + RTX) Java2D Direct3D Swing flicker/blinking
+        System.setProperty("sun.java2d.d3d", "false");
+        System.setProperty("sun.java2d.noddraw", "true");
+
         System.out.println("=================================================================");
         System.out.println("   DISASTER RESCUE - MULTI-AGENT SYSTEM (JADE PLATFORM)");
         System.out.println("   Intelligence and Architectures of Agents - University Project");
@@ -88,8 +97,24 @@ public class Launcher {
         startSimulation(config, false, false);
     }
 
-    public static AgentContainer startSimulation(GameConfig config, boolean launchRma, boolean launchSniffer) {
+    private static SimulationJsonLogger activeJsonLogger;
+
+    public static synchronized AgentContainer startSimulation(GameConfig config, boolean launchRma, boolean launchSniffer) {
         try {
+            if (activeJsonLogger != null) {
+                SimulationEventManager.getInstance().removeListener(activeJsonLogger);
+                activeJsonLogger.close();
+                activeJsonLogger = null;
+            }
+            if (activeContainer != null) {
+                try {
+                    activeContainer.kill();
+                } catch (Exception ignored) {}
+                activeContainer = null;
+                SimulationController.getInstance().reset();
+                Thread.sleep(250);
+            }
+
             Runtime rt = Runtime.instance();
             Profile p = new ProfileImpl();
             p.setParameter(Profile.MAIN_HOST, "localhost");
@@ -97,6 +122,10 @@ public class Launcher {
             p.setParameter(Profile.GUI, "false");
 
             AgentContainer mainContainer = rt.createMainContainer(p);
+            activeContainer = mainContainer;
+
+            activeJsonLogger = new SimulationJsonLogger(config.getSeed());
+            SimulationEventManager.getInstance().addListener(activeJsonLogger);
 
             // 1. Launch RMA if requested
             if (launchRma) {
